@@ -1,0 +1,486 @@
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  effectiveSnoozed,
+  hasUnseenRunFailure,
+} from "@t3tools/client-runtime/state/thread-settled";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
+import type {
+  EnvironmentId,
+  OrchestrationV2ThreadProjection,
+  ThreadLinkedPullRequest,
+} from "@t3tools/contracts";
+
+export type CatchUpKind =
+  | "approval"
+  | "input"
+  | "request"
+  | "limited"
+  | "failed"
+  | "settled"
+  | "completed";
+
+export type CatchUpMode = "unread" | "recent" | "attention";
+
+export type CatchUpWindow = "15m" | "1h" | "4h" | "today" | "all";
+
+export interface CatchUpItem {
+  readonly key: string;
+  readonly thread: EnvironmentThreadShell;
+  readonly kind: CatchUpKind;
+  readonly needsAttention: boolean;
+  readonly isUnread: boolean;
+  readonly isSettled: boolean;
+  readonly isDismissed: boolean;
+  readonly eventAtMs: number;
+  readonly eventAtIso: string;
+  readonly durationMs: number | null;
+  readonly projectName: string | null;
+  readonly environmentName: string | null;
+  readonly pullRequest: ThreadLinkedPullRequest | null;
+  readonly recapCacheKey: string;
+}
+
+export interface CatchUpEnvironmentOption {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly count: number;
+}
+
+export interface CatchUpQueueResult {
+  readonly items: ReadonlyArray<CatchUpItem>;
+  readonly unreadCount: number;
+  readonly attentionCount: number;
+  readonly recentSettledCount: number;
+  readonly dismissedCount: number;
+  readonly environmentOptions: ReadonlyArray<CatchUpEnvironmentOption>;
+}
+
+export interface CatchUpRecap {
+  readonly excerpt: string;
+  readonly fullMarkdown: string | null;
+  readonly errorMessage: string | null;
+  readonly pendingPrompt: string | null;
+  readonly assistantMessageId: string | null;
+}
+
+export interface DeriveCatchUpQueueInput {
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly nowMs: number;
+  readonly mode: CatchUpMode;
+  readonly timeWindow: CatchUpWindow;
+  readonly environmentId: EnvironmentId | "all";
+  readonly showDismissed: boolean;
+  readonly localVisitedAtByKey: Readonly<Record<string, string>>;
+  readonly dismissedByThreadKey: Readonly<Record<string, string>>;
+  readonly resolveProjectName?: (thread: EnvironmentThreadShell) => string | null;
+  readonly resolveEnvironmentName?: (environmentId: EnvironmentId) => string | null;
+}
+
+const WINDOW_MS: Record<Exclude<CatchUpWindow, "today" | "all">, number> = {
+  "15m": 15 * 60_000,
+  "1h": 60 * 60_000,
+  "4h": 4 * 60 * 60_000,
+};
+
+function parseIsoMs(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const parsed = Date.parse(iso);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function resolveCatchUpWindowCutoffMs(window: CatchUpWindow, nowMs: number): number | null {
+  if (window === "all") return null;
+  if (window === "today") {
+    const startOfDay = new Date(nowMs);
+    startOfDay.setHours(0, 0, 0, 0);
+    return startOfDay.getTime();
+  }
+  return nowMs - WINDOW_MS[window];
+}
+
+function resolveEffectiveLastVisitedAt(
+  thread: EnvironmentThreadShell,
+  key: string,
+  localVisitedAtByKey: Readonly<Record<string, string>>,
+): string | null {
+  if (thread.lastVisitedAt !== undefined) return thread.lastVisitedAt;
+  return localVisitedAtByKey[key] ?? null;
+}
+
+function classifyThread(
+  thread: EnvironmentThreadShell,
+  lastVisitedAt: string | null,
+): {
+  readonly kind: CatchUpKind;
+  readonly needsAttention: boolean;
+  readonly isUnread: boolean;
+  readonly isSettled: boolean;
+  readonly eventAtIso: string;
+  readonly eventAtMs: number;
+} | null {
+  const isSettled = thread.settledOverride === "settled";
+  const latestRun = thread.latestRun;
+  const completedAtIso = latestRun?.completedAt ?? null;
+  const completedAtMs = parseIsoMs(completedAtIso);
+  const settledAtMs = parseIsoMs(thread.settledAt);
+  const updatedAtMs = parseIsoMs(thread.updatedAt) ?? 0;
+
+  if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
+    const candidates = [thread.runtime?.updatedAt, thread.updatedAt, completedAtIso].filter(
+      (value): value is string => typeof value === "string" && parseIsoMs(value) !== null,
+    );
+    const eventAtIso =
+      candidates.toSorted((left, right) => (parseIsoMs(right) ?? 0) - (parseIsoMs(left) ?? 0))[0] ??
+      thread.updatedAt;
+    return {
+      kind: "approval",
+      needsAttention: true,
+      isUnread: true,
+      isSettled,
+      eventAtIso,
+      eventAtMs: parseIsoMs(eventAtIso) ?? updatedAtMs,
+    };
+  }
+
+  if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
+    const candidates = [
+      thread.pendingUserInputAt,
+      thread.runtime?.updatedAt,
+      thread.updatedAt,
+      completedAtIso,
+    ].filter((value): value is string => typeof value === "string" && parseIsoMs(value) !== null);
+    const eventAtIso =
+      candidates.toSorted((left, right) => (parseIsoMs(right) ?? 0) - (parseIsoMs(left) ?? 0))[0] ??
+      thread.updatedAt;
+    return {
+      kind: "input",
+      needsAttention: true,
+      isUnread: true,
+      isSettled,
+      eventAtIso,
+      eventAtMs: parseIsoMs(eventAtIso) ?? updatedAtMs,
+    };
+  }
+
+  if ((thread.pendingGuestMessageCount ?? 0) > 0) {
+    const eventAtIso = thread.updatedAt;
+    return {
+      kind: "request",
+      needsAttention: true,
+      isUnread: true,
+      isSettled,
+      eventAtIso,
+      eventAtMs: updatedAtMs,
+    };
+  }
+
+  if (thread.runtime?.status === "failed" && thread.runtime.lastErrorClass === "usage_limit") {
+    const eventAtIso = thread.runtime.updatedAt ?? completedAtIso ?? thread.updatedAt;
+    return {
+      kind: "limited",
+      needsAttention: true,
+      isUnread: true,
+      isSettled,
+      eventAtIso,
+      eventAtMs: parseIsoMs(eventAtIso) ?? updatedAtMs,
+    };
+  }
+
+  const runFailed = latestRun?.status === "failed" || thread.runtime?.status === "failed";
+  if (runFailed) {
+    const eventAtIso = completedAtIso ?? thread.runtime?.updatedAt ?? thread.updatedAt;
+    const eventAtMs = parseIsoMs(eventAtIso) ?? updatedAtMs;
+    const unseen =
+      latestRun?.status === "failed"
+        ? hasUnseenRunFailure({ latestRun, lastVisitedAt })
+        : lastVisitedAt === null || eventAtMs > (parseIsoMs(lastVisitedAt) ?? -Infinity);
+    return {
+      kind: "failed",
+      needsAttention: unseen,
+      isUnread: unseen,
+      isSettled,
+      eventAtIso,
+      eventAtMs,
+    };
+  }
+
+  if (latestRun === null || completedAtIso === null || completedAtMs === null) {
+    if (!isSettled || !thread.settledAt || settledAtMs === null) return null;
+    const lastVisitedMs = parseIsoMs(lastVisitedAt);
+    const unseen = lastVisitedMs !== null && settledAtMs > lastVisitedMs;
+    return {
+      kind: "settled",
+      needsAttention: false,
+      isUnread: unseen,
+      isSettled: true,
+      eventAtIso: thread.settledAt,
+      eventAtMs: settledAtMs,
+    };
+  }
+
+  if (latestRun.status === "interrupted" || latestRun.status === "cancelled") {
+    return null;
+  }
+
+  const unseenCompletion =
+    hasUnseenCompletion({ latestRun, lastVisitedAt }) ||
+    (lastVisitedAt === null && completedAtMs > 0 && !isSettled);
+
+  if (isSettled) {
+    const useSettledTimestamp = settledAtMs !== null && settledAtMs > completedAtMs;
+    const eventAtIso = useSettledTimestamp ? thread.settledAt! : completedAtIso;
+    const eventAtMs = useSettledTimestamp ? settledAtMs : completedAtMs;
+    const lastVisitedMs = parseIsoMs(lastVisitedAt);
+    const unseenSettled = unseenCompletion || (lastVisitedMs !== null && eventAtMs > lastVisitedMs);
+    return {
+      kind: "settled",
+      needsAttention: false,
+      isUnread: unseenSettled,
+      isSettled: true,
+      eventAtIso,
+      eventAtMs,
+    };
+  }
+
+  return {
+    kind: "completed",
+    needsAttention: false,
+    isUnread: unseenCompletion,
+    isSettled: false,
+    eventAtIso: completedAtIso,
+    eventAtMs: completedAtMs,
+  };
+}
+
+function resolveRunDurationMs(thread: EnvironmentThreadShell): number | null {
+  const startMs =
+    parseIsoMs(thread.latestRun?.startedAt) ?? parseIsoMs(thread.latestRun?.requestedAt);
+  const endMs = parseIsoMs(thread.latestRun?.completedAt);
+  if (startMs === null || endMs === null || endMs < startMs) return null;
+  return endMs - startMs;
+}
+
+export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueueResult {
+  const nowIso = new Date(input.nowMs).toISOString();
+  const cutoffMs = resolveCatchUpWindowCutoffMs(input.timeWindow, input.nowMs);
+  const candidates: CatchUpItem[] = [];
+  let unreadCount = 0;
+  let attentionCount = 0;
+  let recentSettledCount = 0;
+
+  for (const thread of input.threads) {
+    if (thread.deletedAt !== null || thread.archivedAt !== null) continue;
+    if (isThreadWorking(thread)) continue;
+    if (effectiveSnoozed(thread, { now: nowIso })) continue;
+
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    const lastVisitedAt = resolveEffectiveLastVisitedAt(thread, key, input.localVisitedAtByKey);
+    const classified = classifyThread(thread, lastVisitedAt);
+    if (classified === null) continue;
+
+    const dismissedIso = input.dismissedByThreadKey[key];
+    const dismissedMs = parseIsoMs(dismissedIso);
+    const isDismissed = dismissedMs !== null && classified.eventAtMs <= dismissedMs;
+
+    if (!isDismissed && (classified.isUnread || classified.needsAttention)) {
+      unreadCount += 1;
+    }
+    if (!isDismissed && classified.needsAttention) {
+      attentionCount += 1;
+    }
+    if (
+      classified.isSettled &&
+      (cutoffMs === null || classified.eventAtMs >= cutoffMs) &&
+      !isDismissed
+    ) {
+      recentSettledCount += 1;
+    }
+
+    const recapRevision =
+      thread.latestRun?.runId ??
+      thread.latestRun?.completedAt ??
+      thread.runtime?.updatedAt ??
+      thread.updatedAt;
+
+    candidates.push({
+      key,
+      thread,
+      kind: classified.kind,
+      needsAttention: classified.needsAttention,
+      isUnread: classified.isUnread,
+      isSettled: classified.isSettled,
+      isDismissed,
+      eventAtMs: classified.eventAtMs,
+      eventAtIso: classified.eventAtIso,
+      durationMs: resolveRunDurationMs(thread),
+      projectName: input.resolveProjectName?.(thread) ?? null,
+      environmentName: input.resolveEnvironmentName?.(thread.environmentId) ?? null,
+      pullRequest: thread.linkedPullRequest ?? thread.branchPullRequest ?? null,
+      recapCacheKey: `${key}:${recapRevision}`,
+    });
+  }
+
+  const modeMatching = candidates.filter((item) => {
+    if (cutoffMs !== null && item.eventAtMs < cutoffMs) return false;
+    if (input.mode === "attention") return item.needsAttention;
+    if (input.mode === "unread") return item.isUnread || item.needsAttention;
+    return true;
+  });
+
+  const envCounts = new Map<EnvironmentId, { label: string; count: number }>();
+  let dismissedCount = 0;
+  for (const item of modeMatching) {
+    if (item.isDismissed) {
+      dismissedCount += 1;
+      if (!input.showDismissed) continue;
+    }
+    const existing = envCounts.get(item.thread.environmentId);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      envCounts.set(item.thread.environmentId, {
+        label: item.environmentName ?? item.thread.environmentId,
+        count: 1,
+      });
+    }
+  }
+
+  const filtered = modeMatching
+    .filter((item) => {
+      if (!input.showDismissed && item.isDismissed) return false;
+      if (input.environmentId !== "all" && item.thread.environmentId !== input.environmentId) {
+        return false;
+      }
+      return true;
+    })
+    .toSorted(
+      (left, right) =>
+        right.eventAtMs - left.eventAtMs ||
+        left.thread.id.localeCompare(right.thread.id) ||
+        left.thread.environmentId.localeCompare(right.thread.environmentId),
+    );
+
+  const environmentOptions: CatchUpEnvironmentOption[] = [...envCounts.entries()]
+    .map(([environmentId, info]) => ({
+      environmentId,
+      label: info.label,
+      count: info.count,
+    }))
+    .toSorted((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+
+  return {
+    items: filtered,
+    unreadCount,
+    attentionCount,
+    recentSettledCount,
+    dismissedCount,
+    environmentOptions,
+  };
+}
+
+export function formatCatchUpExcerpt(markdown: string, maxLength = 280): string {
+  const cleaned = markdown
+    .replace(/```[\s\S]*?```/g, " [code] ")
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^[>\-*+]\s+/gm, "")
+    .replace(/[*_~`]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (cleaned.length <= maxLength) return cleaned;
+  const slice = cleaned.slice(0, maxLength - 1);
+  const lastSpace = slice.lastIndexOf(" ");
+  const boundary = lastSpace > maxLength * 0.6 ? lastSpace : maxLength - 1;
+  return `${slice.slice(0, boundary).trimEnd()}…`;
+}
+
+export function extractCatchUpRecap(projection: OrchestrationV2ThreadProjection): CatchUpRecap {
+  const latestRun = projection.runs.at(-1) ?? null;
+  const targetRunId = latestRun?.id ?? null;
+
+  let chosenMessage: { id: string; text: string } | null = null;
+  if (targetRunId !== null) {
+    for (let index = projection.visibleTurnItems.length - 1; index >= 0; index -= 1) {
+      const row = projection.visibleTurnItems[index];
+      if (
+        row?.item.type === "assistant_message" &&
+        row.item.runId === targetRunId &&
+        row.item.text.trim().length > 0
+      ) {
+        chosenMessage = { id: row.item.messageId, text: row.item.text };
+        break;
+      }
+    }
+  }
+
+  if (chosenMessage === null) {
+    for (let index = projection.visibleTurnItems.length - 1; index >= 0; index -= 1) {
+      const row = projection.visibleTurnItems[index];
+      if (row?.item.type === "assistant_message" && row.item.text.trim().length > 0) {
+        chosenMessage = { id: row.item.messageId, text: row.item.text };
+        break;
+      }
+    }
+  }
+
+  let pendingPrompt: string | null = null;
+  for (let index = projection.runtimeRequests.length - 1; index >= 0; index -= 1) {
+    const request = projection.runtimeRequests[index];
+    if (request?.status !== "pending") continue;
+    const summary =
+      ("prompt" in request && typeof request.prompt === "string" && request.prompt.trim()) ||
+      ("title" in request && typeof request.title === "string" && request.title.trim()) ||
+      ("detail" in request && typeof request.detail === "string" && request.detail.trim()) ||
+      null;
+    if (summary) {
+      pendingPrompt = formatCatchUpExcerpt(summary, 200);
+      break;
+    }
+  }
+
+  const latestSessionError =
+    projection.providerSessions.findLast((session) => session.lastError !== null)?.lastError ??
+    null;
+  const errorMessage = latestSessionError?.trim() || null;
+
+  const fullMarkdown = chosenMessage?.text.trim() ?? null;
+  const excerpt = fullMarkdown
+    ? formatCatchUpExcerpt(fullMarkdown)
+    : (pendingPrompt ?? errorMessage ?? "");
+
+  return {
+    excerpt,
+    fullMarkdown,
+    errorMessage,
+    pendingPrompt,
+    assistantMessageId: chosenMessage?.id ?? null,
+  };
+}
+
+export function formatDurationCompact(durationMs: number | null): string | null {
+  if (durationMs === null || !Number.isFinite(durationMs) || durationMs < 1_000) return null;
+  const totalSeconds = Math.round(durationMs / 1_000);
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const remMinutes = minutes % 60;
+  return remMinutes > 0 ? `${hours}h ${remMinutes}m` : `${hours}h`;
+}
+
+export function formatRelativeTimeCompact(atMs: number, nowMs: number): string {
+  const diffMs = Math.max(0, nowMs - atMs);
+  const seconds = Math.floor(diffMs / 1_000);
+  if (seconds < 45) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}

@@ -14,6 +14,7 @@ import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuSeparator } from "../ui/menu";
 import { useSearchQueryHistoryStore } from "../../searchQueryHistoryStore";
+import { CatchUpButton } from "../catchup/CatchUpButton";
 
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
@@ -127,6 +128,7 @@ export function SidebarThreadHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
+        <CatchUpButton />
         {hasProjects ? projectScope : null}
         <SidebarHeaderIconButton
           label={gt`New thread`}
