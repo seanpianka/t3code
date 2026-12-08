@@ -82,12 +82,16 @@ import {
   MonitorIcon,
   PinIcon,
   PinOffIcon,
+  BellIcon,
+  Maximize2Icon,
   PlugIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
 } from "lucide-react";
+import { useCatchUpStore } from "./catchup/catchUpStore";
+import { useComposerFullscreenStore } from "./chat/composerFullscreenStore";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -1962,6 +1966,38 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:catch-up-queue",
+    searchTerms: [
+      "catch up",
+      "catch-up",
+      "notifications",
+      "notification queue",
+      "unread",
+      "finished",
+      "settled",
+      "away",
+      "recap",
+    ],
+    title: gt`Open Catch-Up queue`,
+    icon: <BellIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      useCatchUpStore.getState().openCatchUp();
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:composer-fullscreen",
+    searchTerms: ["fullscreen", "composer", "markdown", "expand", "editor", "zen", "write"],
+    title: gt`Toggle fullscreen markdown composer`,
+    icon: <Maximize2Icon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      useComposerFullscreenStore.getState().toggleFullscreen();
+    },
+  });
 
   actionItems.push({
     kind: "action",
