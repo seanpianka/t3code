@@ -85,6 +85,7 @@ import {
   BellIcon,
   Maximize2Icon,
   PlugIcon,
+  ShieldQuestionIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
@@ -1985,6 +1986,26 @@ function OpenCommandPaletteDialog(props: {
     icon: <BellIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       useCatchUpStore.getState().openCatchUp();
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:approval-queue",
+    searchTerms: [
+      "approval",
+      "approvals",
+      "approval queue",
+      "permission",
+      "permissions",
+      "blocked",
+      "subagent",
+      "allow",
+    ],
+    title: gt`Open Approval queue`,
+    icon: <ShieldQuestionIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      useCatchUpStore.getState().openCatchUp({ mode: "approvals" });
     },
   });
 

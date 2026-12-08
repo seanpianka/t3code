@@ -21,7 +21,7 @@ export type CatchUpKind =
   | "settled"
   | "completed";
 
-export type CatchUpMode = "unread" | "recent" | "attention";
+export type CatchUpMode = "unread" | "approvals" | "recent" | "attention";
 
 export type CatchUpWindow = "15m" | "1h" | "4h" | "today" | "all";
 

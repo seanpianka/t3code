@@ -54,6 +54,8 @@ import { environmentSummaries } from "~/state/presentation";
 import { environmentProjects } from "~/state/projects";
 import { environmentThreadShells } from "~/state/threads";
 import { useUiStateStore } from "~/uiStateStore";
+import { ApprovalQueuePanel } from "./ApprovalQueuePanel";
+import { pendingApprovalThreadCountAtom } from "./approvalQueueAtoms";
 import {
   deriveCatchUpQueue,
   formatDurationCompact,
@@ -341,6 +343,7 @@ function CatchUpSheetContent() {
   } = useCatchUpStore();
 
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
+  const pendingApprovalCount = useAtomValue(pendingApprovalThreadCountAtom);
   const projects = useAtomValue(environmentProjects.projectsAtom);
   const environmentIdentities = useAtomValue(environmentSummaries.identitiesAtom);
   const localVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);
@@ -493,11 +496,16 @@ function CatchUpSheetContent() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   });
 
-  const markableUnreadCount = queue.items.filter(
-    (item) => item.isUnread && !item.needsAttention,
-  ).length;
-  const showEnvironmentFilter = queue.environmentOptions.length > 1 || environmentId !== "all";
-  const shortcutLabel = isMacPlatform(navigator.platform) ? "⌘⇧U" : "Ctrl+Shift+U";
+  const isApprovalsMode = mode === "approvals";
+  const markableUnreadCount = isApprovalsMode
+    ? 0
+    : queue.items.filter((item) => item.isUnread && !item.needsAttention).length;
+  const showEnvironmentFilter =
+    environmentIdentities.length > 1 &&
+    (queue.environmentOptions.length > 1 || environmentId !== "all" || isApprovalsMode);
+  const isMac = isMacPlatform(navigator.platform);
+  const shortcutLabel = isMac ? "⌘⇧U" : "Ctrl+Shift+U";
+  const approvalsShortcutLabel = isMac ? "⌘⇧Y" : "Ctrl+Shift+Y";
 
   const modeTabs: ReadonlyArray<{
     readonly value: CatchUpMode;
@@ -505,6 +513,7 @@ function CatchUpSheetContent() {
     readonly count: number;
   }> = [
     { value: "unread", label: gt`Unread`, count: queue.unreadCount },
+    { value: "approvals", label: gt`Approvals`, count: pendingApprovalCount },
     { value: "recent", label: gt`Recent`, count: queue.recentSettledCount },
     { value: "attention", label: gt`Attention`, count: queue.attentionCount },
   ];
@@ -517,6 +526,14 @@ function CatchUpSheetContent() {
     { value: "all", label: gt`All` },
   ];
 
+  const environmentFilterOptions = isApprovalsMode
+    ? environmentIdentities.map((identity) => ({
+        environmentId: identity.environmentId,
+        label: identity.label,
+        count: null as number | null,
+      }))
+    : queue.environmentOptions;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <SheetHeader>
@@ -524,9 +541,19 @@ function CatchUpSheetContent() {
           <div className="min-w-0">
             <SheetTitle>
               <span className="inline-flex items-center gap-2">
-                <BellIcon className="size-4 text-muted-foreground" />
-                <span>{gt`Catch-Up Queue`}</span>
-                {queue.unreadCount > 0 ? (
+                {isApprovalsMode ? (
+                  <ShieldQuestionIcon className="size-4 text-warning-foreground" />
+                ) : (
+                  <BellIcon className="size-4 text-muted-foreground" />
+                )}
+                <span>{isApprovalsMode ? gt`Approval Queue` : gt`Catch-Up Queue`}</span>
+                {isApprovalsMode ? (
+                  pendingApprovalCount > 0 ? (
+                    <Badge size="sm" variant="warning">
+                      {pendingApprovalCount}
+                    </Badge>
+                  ) : null
+                ) : queue.unreadCount > 0 ? (
                   <Badge size="sm" variant="default">
                     {queue.unreadCount}
                   </Badge>
@@ -534,7 +561,9 @@ function CatchUpSheetContent() {
               </span>
             </SheetTitle>
             <SheetDescription>
-              {gt`Review threads that finished, settled, or requested input while you were away.`}
+              {isApprovalsMode
+                ? gt`Approve, decline, or redirect blocked agents and subagents across all connected machines.`
+                : gt`Review threads that finished, settled, or requested input while you were away.`}
             </SheetDescription>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -564,18 +593,20 @@ function CatchUpSheetContent() {
             ))}
           </div>
 
-          <div className="inline-flex items-center gap-0.5">
-            {windowOptions.map((option) => (
-              <Button
-                key={option.value}
-                size="micro"
-                variant={timeWindow === option.value ? "secondary" : "ghost-muted"}
-                onClick={() => setTimeWindow(option.value)}
-              >
-                {option.label}
-              </Button>
-            ))}
-          </div>
+          {isApprovalsMode ? null : (
+            <div className="inline-flex items-center gap-0.5">
+              {windowOptions.map((option) => (
+                <Button
+                  key={option.value}
+                  size="micro"
+                  variant={timeWindow === option.value ? "secondary" : "ghost-muted"}
+                  onClick={() => setTimeWindow(option.value)}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
 
         {showEnvironmentFilter ? (
@@ -587,7 +618,7 @@ function CatchUpSheetContent() {
             >
               {gt`All machines`}
             </Button>
-            {queue.environmentOptions.map((option) => (
+            {environmentFilterOptions.map((option) => (
               <Button
                 key={option.environmentId}
                 size="micro"
@@ -596,7 +627,9 @@ function CatchUpSheetContent() {
               >
                 <ServerIcon />
                 <span>{option.label}</span>
-                <span className="opacity-70 tabular-nums">{option.count}</span>
+                {option.count !== null ? (
+                  <span className="opacity-70 tabular-nums">{option.count}</span>
+                ) : null}
               </Button>
             ))}
           </div>
@@ -607,7 +640,13 @@ function CatchUpSheetContent() {
 
       <ScrollArea className="min-h-0 flex-1">
         <div ref={listRef} className="flex flex-col gap-2.5 p-4">
-          {queue.items.length === 0 ? (
+          {isApprovalsMode ? (
+            <ApprovalQueuePanel
+              environmentId={environmentId}
+              nowMs={nowMs}
+              onCloseSheet={closeCatchUp}
+            />
+          ) : queue.items.length === 0 ? (
             <Empty size="compact">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -662,30 +701,43 @@ function CatchUpSheetContent() {
       <Separator />
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1">
-            <Kbd>j</Kbd>
-            <Kbd>k</Kbd>
-            <span>{gt`Navigate`}</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Kbd>Enter</Kbd>
-            <span>{gt`Open`}</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Kbd>e</Kbd>
-            <span>{gt`Settle`}</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Kbd>d</Kbd>
-            <span>{gt`Dismiss`}</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Kbd>{shortcutLabel}</Kbd>
-          </span>
-        </div>
+        {isApprovalsMode ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1">
+              <Kbd>{approvalsShortcutLabel}</Kbd>
+              <span>{gt`Approvals`}</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Kbd>{shortcutLabel}</Kbd>
+              <span>{gt`Catch-Up`}</span>
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1">
+              <Kbd>j</Kbd>
+              <Kbd>k</Kbd>
+              <span>{gt`Navigate`}</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Kbd>Enter</Kbd>
+              <span>{gt`Open`}</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Kbd>e</Kbd>
+              <span>{gt`Settle`}</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Kbd>d</Kbd>
+              <span>{gt`Dismiss`}</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Kbd>{shortcutLabel}</Kbd>
+            </span>
+          </div>
+        )}
 
-        {queue.dismissedCount > 0 || showDismissed ? (
+        {!isApprovalsMode && (queue.dismissedCount > 0 || showDismissed) ? (
           <div className="flex items-center gap-1">
             <Button
               size="micro"
@@ -710,10 +762,13 @@ function CatchUpSheetContent() {
 
 export function CatchUpSheetHost() {
   const open = useCatchUpStore((state) => state.open);
+  const mode = useCatchUpStore((state) => state.mode);
   const setOpen = useCatchUpStore((state) => state.setOpen);
+  const openCatchUp = useCatchUpStore((state) => state.openCatchUp);
+  const closeCatchUp = useCatchUpStore((state) => state.closeCatchUp);
   const toggleCatchUp = useCatchUpStore((state) => state.toggleCatchUp);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register global Mod+Shift+U shortcut for Catch-Up Queue
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register global Mod+Shift+U (Catch-Up) and Mod+Shift+Y (Approvals) shortcuts
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.repeat) return;
@@ -726,15 +781,26 @@ export function CatchUpSheetHost() {
       const mod = isMacPlatform(navigator.platform)
         ? event.metaKey && !event.ctrlKey
         : event.ctrlKey && !event.metaKey;
-      if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "u") {
-        event.preventDefault();
-        event.stopPropagation();
-        toggleCatchUp();
+      if (mod && event.shiftKey && !event.altKey) {
+        const lower = event.key.toLowerCase();
+        if (lower === "u") {
+          event.preventDefault();
+          event.stopPropagation();
+          toggleCatchUp();
+        } else if (lower === "y") {
+          event.preventDefault();
+          event.stopPropagation();
+          if (open && mode === "approvals") {
+            closeCatchUp();
+          } else {
+            openCatchUp({ mode: "approvals" });
+          }
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
-  }, [toggleCatchUp]);
+  }, [closeCatchUp, mode, open, openCatchUp, toggleCatchUp]);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>

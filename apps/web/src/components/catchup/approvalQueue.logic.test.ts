@@ -1,0 +1,172 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { ThreadPendingApproval } from "@t3tools/client-runtime/state/thread-requests";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@t3tools/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import { buildApprovalQueue, selectThreadsWithPendingApprovals } from "./approvalQueue.logic";
+
+function makeThread(
+  overrides: Omit<Partial<EnvironmentThreadShell>, "id"> & { id: string },
+): EnvironmentThreadShell {
+  const base = {
+    environmentId: "env-mac" as EnvironmentId,
+    id: overrides.id as ThreadId,
+    projectId: "proj-1" as ProjectId,
+    title: `Thread ${overrides.id}`,
+    providerInstanceId: "claudeAgent" as ProviderInstanceId,
+    modelSelection: { provider: "claudeAgent", model: "claude-fable-5-2" },
+    runtimeMode: "auto",
+    interactionMode: "default",
+    branch: "main",
+    worktreePath: null,
+    lineage: { parentThreadId: null, kind: "root" },
+    forkedFrom: null,
+    linkOrigin: null,
+    delegatedFrom: null,
+    handoff: null,
+    workflowRun: null,
+    activeProviderThreadId: null,
+    latestRun: null,
+    runtime: null,
+    latestUserMessageAt: null,
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    hasActionableProposedPlan: false,
+    pendingBackgroundTasks: [],
+    providerInstanceHistory: [],
+    goal: null,
+    itemCount: 2,
+    visibleItemCount: 2,
+    createdAt: "2026-12-08T12:00:00.000Z",
+    updatedAt: "2026-12-08T12:05:00.000Z",
+    archivedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    unsettledAt: null,
+    snoozedUntil: null,
+    snoozedAt: null,
+    pinnedAt: null,
+    pinOrderKey: null,
+    activeOrderKey: null,
+    pullRequests: [],
+    linkedPullRequest: null,
+    branchPullRequest: null,
+    lastVisitedAt: null,
+    deletedAt: null,
+    source: {} as EnvironmentThreadShell["source"],
+  } as unknown as EnvironmentThreadShell;
+
+  return { ...base, ...overrides, id: overrides.id as ThreadId };
+}
+
+function makeApproval(
+  overrides: Omit<Partial<ThreadPendingApproval>, "requestId"> & { requestId: string },
+): ThreadPendingApproval {
+  return {
+    requestKind: "command",
+    createdAt: "2026-12-08T12:01:00.000Z",
+    detail: "cat docs/user/custom-frontends.md",
+    responseCapability: "live",
+    ...overrides,
+    requestId: overrides.requestId as RuntimeRequestId,
+  };
+}
+
+describe("approvalQueue.logic", () => {
+  it("selects only active, non-archived threads with pending approvals", () => {
+    const pending = makeThread({ id: "t-1", hasPendingApprovals: true });
+    const archived = makeThread({
+      id: "t-2",
+      hasPendingApprovals: true,
+      archivedAt: "2026-12-08T12:02:00.000Z",
+    });
+    const idle = makeThread({ id: "t-3", hasPendingApprovals: false });
+
+    expect(selectThreadsWithPendingApprovals([pending, archived, idle]).map((t) => t.id)).toEqual([
+      "t-1",
+    ]);
+  });
+
+  it("orders oldest-first (FIFO) by default and resolves subagent parent metadata", () => {
+    const parent = makeThread({ id: "t-parent", title: "Custom Frontend Exploration" });
+    const child = makeThread({
+      id: "t-child",
+      title: "Fable · Design",
+      hasPendingApprovals: true,
+      lineage: {
+        parentThreadId: "t-parent" as ThreadId,
+        rootThreadId: "t-parent" as ThreadId,
+        relationshipToParent: "subagent",
+      },
+    });
+    const other = makeThread({
+      id: "t-other",
+      environmentId: "env-linux" as EnvironmentId,
+      hasPendingApprovals: true,
+    });
+
+    const olderApproval = makeApproval({
+      requestId: "req-1",
+      createdAt: "2026-12-08T12:01:00.000Z",
+    });
+    const newerApproval = makeApproval({
+      requestId: "req-2",
+      createdAt: "2026-12-08T12:04:00.000Z",
+    });
+
+    const result = buildApprovalQueue({
+      rawApprovals: [
+        { thread: child, approval: newerApproval },
+        { thread: other, approval: olderApproval },
+      ],
+      allThreads: [parent, child, other],
+      environmentId: "all",
+      sort: "oldest",
+      resolveEnvironmentName: (envId) => (envId === "env-mac" ? "Mac Studio" : "Linux Box"),
+    });
+
+    expect(result.totalCount).toBe(2);
+    expect(result.entries.map((entry) => entry.approval.requestId)).toEqual(["req-1", "req-2"]);
+    expect(result.entries[1]?.isSubagent).toBe(true);
+    expect(result.entries[1]?.parentTitle).toBe("Custom Frontend Exploration");
+    expect(result.environmentOptions).toHaveLength(2);
+  });
+
+  it("supports newest-first sorting and environment filtering", () => {
+    const t1 = makeThread({
+      id: "t-1",
+      environmentId: "env-mac" as EnvironmentId,
+      hasPendingApprovals: true,
+    });
+    const t2 = makeThread({
+      id: "t-2",
+      environmentId: "env-linux" as EnvironmentId,
+      hasPendingApprovals: true,
+    });
+
+    const result = buildApprovalQueue({
+      rawApprovals: [
+        {
+          thread: t1,
+          approval: makeApproval({ requestId: "req-1", createdAt: "2026-12-08T12:01:00.000Z" }),
+        },
+        {
+          thread: t2,
+          approval: makeApproval({ requestId: "req-2", createdAt: "2026-12-08T12:05:00.000Z" }),
+        },
+      ],
+      allThreads: [t1, t2],
+      environmentId: "env-mac" as EnvironmentId,
+      sort: "newest",
+    });
+
+    expect(result.totalCount).toBe(2);
+    expect(result.entries.map((entry) => entry.approval.requestId)).toEqual(["req-1"]);
+  });
+});
