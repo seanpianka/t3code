@@ -170,7 +170,7 @@ describe("approvalQueue.logic", () => {
     expect(result.entries.map((entry) => entry.approval.requestId)).toEqual(["req-1"]);
   });
 
-  it("filters entries and environmentOptions by scopedProjectKeys, keeps totalCount global, and computes scopedCount and hiddenByProjectScopeCount", () => {
+  it("filters entries and environmentOptions by scopedProjectKeys, keeps totalCount global, and computes hiddenByProjectScopeCount", () => {
     const scopedMac = makeThread({
       id: "t-scoped-mac",
       environmentId: "env-mac" as EnvironmentId,
@@ -255,7 +255,6 @@ describe("approvalQueue.logic", () => {
       "req-scoped-linux",
     ]);
     expect(allEnvs.totalCount).toBe(4);
-    expect(allEnvs.scopedCount).toBe(2);
     expect(allEnvs.hiddenByProjectScopeCount).toBe(2);
     expect(allEnvs.environmentOptions.map((opt) => [opt.environmentId, opt.count])).toEqual([
       ["env-linux", 1],
@@ -271,7 +270,6 @@ describe("approvalQueue.logic", () => {
     });
     expect(macOnly.entries.map((entry) => entry.approval.requestId)).toEqual(["req-scoped-mac"]);
     expect(macOnly.totalCount).toBe(4);
-    expect(macOnly.scopedCount).toBe(2);
     expect(macOnly.hiddenByProjectScopeCount).toBe(1);
     expect(macOnly.environmentOptions.map((opt) => [opt.environmentId, opt.count])).toEqual([
       ["env-linux", 1],
@@ -279,7 +277,7 @@ describe("approvalQueue.logic", () => {
     ]);
   });
 
-  it("sets hiddenByProjectScopeCount to 0 and scopedCount equal to totalCount when scopedProjectKeys is omitted, null, or empty", () => {
+  it("sets hiddenByProjectScopeCount to 0 when scopedProjectKeys is omitted, null, or empty", () => {
     const t1 = makeThread({
       id: "t-1",
       projectId: "proj-a" as ProjectId,
@@ -305,7 +303,6 @@ describe("approvalQueue.logic", () => {
       });
       expect(result.entries).toHaveLength(2);
       expect(result.totalCount).toBe(2);
-      expect(result.scopedCount).toBe(2);
       expect(result.hiddenByProjectScopeCount).toBe(0);
     }
   });

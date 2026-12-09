@@ -3,7 +3,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { part, plural, T, useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 import {
   ArchiveRestoreIcon,
   ArrowDownUpIcon,
@@ -27,7 +27,7 @@ import {
   ShieldQuestionIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { RelativeTime } from "~/components/RelativeTime";
@@ -62,6 +62,7 @@ import { environmentProjects } from "~/state/projects";
 import { environmentThreadShells } from "~/state/threads";
 import { useUiStateStore } from "~/uiStateStore";
 import { ApprovalQueuePanel } from "./ApprovalQueuePanel";
+import { CatchUpHiddenScopeBar, CatchUpHiddenScopeEmptyAction } from "./CatchUpHiddenScopeNotice";
 import { selectThreadsWithPendingApprovals, type ApprovalQueueSort } from "./approvalQueue.logic";
 import {
   deriveCatchUpQueue,
@@ -378,7 +379,6 @@ function CatchUpQueueRow({
 type CatchUpSurfacePlacement = "right" | "left" | "sheet";
 
 function useCatchUpProjectScope() {
-  const gt = useGT();
   const projectScope = useCatchUpStore((state) => state.projectScope);
   const sidebarProjectScopeKeys = useUiStateStore((state) => state.sidebarProjectScopeKeys);
   const projectGroups = useSidebarProjectGroups();
@@ -396,33 +396,21 @@ function useCatchUpProjectScope() {
   const hasSidebarProjectFilter = resolved.scopedProjectKeys !== null;
   const effectiveScopedProjectKeys =
     projectScope === "follow-sidebar" ? resolved.scopedProjectKeys : null;
-  const activeProjectScopeLabel =
-    resolved.projectNames.length === 1
-      ? resolved.projectNames[0]!
-      : resolved.projectNames.length > 1
-        ? gt`${plural(
-            { count: resolved.projectNames.length },
-            {
-              one: part`${{ count: resolved.projectNames.length }} project`,
-              other: part`${{ count: resolved.projectNames.length }} projects`,
-            },
-          )}`
-        : null;
 
   return {
     projectScope,
     hasSidebarProjectFilter,
     effectiveScopedProjectKeys,
-    activeProjectScopeLabel,
+    projectNames: resolved.projectNames,
   };
 }
 
 function CatchUpQueueSurface({
   placement,
-  onToggleDockPlacement,
+  surfaceRef,
 }: {
   placement: CatchUpSurfacePlacement;
-  onToggleDockPlacement?: (() => void) | undefined;
+  surfaceRef?: RefObject<HTMLDivElement | null> | undefined;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -445,12 +433,10 @@ function CatchUpQueueSurface({
     clearDismissed,
   } = useCatchUpStore();
 
-  const {
-    projectScope,
-    hasSidebarProjectFilter,
-    effectiveScopedProjectKeys,
-    activeProjectScopeLabel,
-  } = useCatchUpProjectScope();
+  const { projectScope, hasSidebarProjectFilter, effectiveScopedProjectKeys, projectNames } =
+    useCatchUpProjectScope();
+  const singleProjectName = projectNames.length === 1 ? projectNames[0]! : null;
+  const projectCount = projectNames.length;
 
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const allThreads = useAtomValue(environmentThreadShells.threadShellsAtom);
@@ -577,9 +563,10 @@ function CatchUpQueueSurface({
       if (event.defaultPrevented || event.repeat) return;
       if (
         target instanceof HTMLElement &&
-        target.closest(
-          "input, textarea, select, [contenteditable='true'], [role='menu'], [role='menuitem'], [role='menuitemradio']",
-        ) !== null
+        (target.isContentEditable ||
+          target.closest(
+            "input, textarea, select, [role='menu'], [role='menuitem'], [role='menuitemradio']",
+          ) !== null)
       ) {
         return;
       }
@@ -590,9 +577,10 @@ function CatchUpQueueSurface({
     }
     if (
       target instanceof HTMLElement &&
-      target.closest(
-        "input, textarea, select, [contenteditable='true'], button, a, [role='menu'], [role='menuitem'], [role='menuitemradio'], [role='tab']",
-      ) !== null
+      (target.isContentEditable ||
+        target.closest(
+          "input, textarea, select, button, a, [role='menu'], [role='menuitem'], [role='menuitemradio'], [role='tab']",
+        ) !== null)
     ) {
       return;
     }
@@ -696,6 +684,7 @@ function CatchUpQueueSurface({
 
   return (
     <div
+      ref={surfaceRef}
       data-slot="catch-up-surface"
       tabIndex={-1}
       onKeyDown={handleTriageKeyDown}
@@ -753,7 +742,7 @@ function CatchUpQueueSurface({
                   variant="ghost-muted"
                   data-testid="catch-up-dock-toggle"
                   aria-label={dockToggleLabel}
-                  onClick={onToggleDockPlacement ?? toggleDockPlacement}
+                  onClick={toggleDockPlacement}
                 />
               }
               label={dockToggleLabel}
@@ -783,7 +772,7 @@ function CatchUpQueueSurface({
           isCompact ? "px-3" : "px-4",
         )}
       >
-        <div className="min-w-0 max-w-full overflow-x-auto">
+        <div className="min-w-0 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <ToggleGroup
             variant="segmented"
             value={[mode]}
@@ -811,20 +800,24 @@ function CatchUpQueueSurface({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-1">
-          {hasSidebarProjectFilter && activeProjectScopeLabel !== null ? (
+          {hasSidebarProjectFilter && projectCount > 0 ? (
             <Menu>
               <MenuTrigger
                 data-testid="catch-up-project-scope-trigger"
                 aria-label={
                   projectScope === "follow-sidebar"
-                    ? gt`Project scope: ${{ project: activeProjectScopeLabel }}`
+                    ? singleProjectName !== null
+                      ? gt`Project scope: ${{ project: singleProjectName }}`
+                      : gt`Project scope: ${{ count: projectCount }} projects`
                     : gt`Project scope: All projects`
                 }
                 render={<Button size="xs" variant="ghost-muted" />}
               >
                 <FolderIcon aria-hidden className="size-3" />
                 <span className="max-w-24 truncate">
-                  {projectScope === "follow-sidebar" ? activeProjectScopeLabel : gt`All projects`}
+                  {projectScope === "follow-sidebar"
+                    ? (singleProjectName ?? gt`${{ count: projectCount }} projects`)
+                    : gt`All projects`}
                 </span>
                 <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground/70" />
               </MenuTrigger>
@@ -834,7 +827,9 @@ function CatchUpQueueSurface({
                   onValueChange={(next) => setProjectScope(next as CatchUpProjectScope)}
                 >
                   <MenuRadioItem value="follow-sidebar">
-                    {gt`Follow sidebar (${{ project: activeProjectScopeLabel }})`}
+                    {singleProjectName !== null
+                      ? gt`Follow sidebar (${{ project: singleProjectName }})`
+                      : gt`Follow sidebar (${{ count: projectCount }} projects)`}
                   </MenuRadioItem>
                   <MenuRadioItem value="all">{gt`All projects`}</MenuRadioItem>
                 </MenuRadioGroup>
@@ -918,7 +913,7 @@ function CatchUpQueueSurface({
             environmentId={environmentId}
             sort={approvalSort}
             scopedProjectKeys={effectiveScopedProjectKeys}
-            activeProjectScopeLabel={activeProjectScopeLabel}
+            scopedProjectNames={projectNames}
             onShowAllProjects={() => setProjectScope("all")}
             onNavigate={placement === "sheet" ? closeCatchUp : undefined}
             compact={isCompact}
@@ -933,13 +928,19 @@ function CatchUpQueueSurface({
                 <EmptyTitle>{gt`All caught up`}</EmptyTitle>
                 <EmptyDescription>
                   {hasHiddenByProjectScope
-                    ? activeProjectScopeLabel !== null
+                    ? singleProjectName !== null
                       ? mode === "unread"
-                        ? gt`No unread completions or pending requests in ${{ project: activeProjectScopeLabel }}.`
+                        ? gt`No unread completions or pending requests in ${{ project: singleProjectName }}.`
                         : mode === "attention"
-                          ? gt`No threads are waiting for approval, input, or recovery in ${{ project: activeProjectScopeLabel }}.`
-                          : gt`No threads finished or settled in ${{ project: activeProjectScopeLabel }}.`
-                      : gt`No matching items in the selected project scope.`
+                          ? gt`No threads are waiting for approval, input, or recovery in ${{ project: singleProjectName }}.`
+                          : gt`No threads finished or settled in ${{ project: singleProjectName }}.`
+                      : projectCount > 1
+                        ? mode === "unread"
+                          ? gt`No unread completions or pending requests in the ${{ count: projectCount }} selected projects.`
+                          : mode === "attention"
+                            ? gt`No threads are waiting for approval, input, or recovery in the ${{ count: projectCount }} selected projects.`
+                            : gt`No threads finished or settled in the ${{ count: projectCount }} selected projects.`
+                        : gt`No matching items in the selected project scope.`
                     : mode === "unread"
                       ? gt`No unread completions or pending requests in this time window.`
                       : mode === "attention"
@@ -948,15 +949,10 @@ function CatchUpQueueSurface({
                 </EmptyDescription>
               </EmptyHeader>
               {hasHiddenByProjectScope ? (
-                <Button size="xs" variant="outline" onClick={() => setProjectScope("all")}>
-                  {gt`${plural(
-                    { count: queue.hiddenByProjectScopeCount },
-                    {
-                      one: part`${{ count: queue.hiddenByProjectScopeCount }} in other projects · Show all`,
-                      other: part`${{ count: queue.hiddenByProjectScopeCount }} in other projects · Show all`,
-                    },
-                  )}`}
-                </Button>
+                <CatchUpHiddenScopeEmptyAction
+                  hiddenCount={queue.hiddenByProjectScopeCount}
+                  onShowAllProjects={() => setProjectScope("all")}
+                />
               ) : timeWindow !== "all" ? (
                 <Button size="xs" variant="outline" onClick={() => setTimeWindow("all")}>
                   {gt`Show all time`}
@@ -995,26 +991,13 @@ function CatchUpQueueSurface({
               ))}
             </div>
             {hasHiddenByProjectScope ? (
-              <div
-                data-testid="catch-up-hidden-scope-bar"
-                className={cn(
-                  "flex items-center justify-between gap-2 border-t border-border/60 bg-muted/20 py-1.5 text-2xs text-muted-foreground",
-                  isCompact ? "px-3" : "px-4",
-                )}
-              >
-                <span>
-                  {gt`${plural(
-                    { count: queue.hiddenByProjectScopeCount },
-                    {
-                      one: part`${{ count: queue.hiddenByProjectScopeCount }} item in other projects`,
-                      other: part`${{ count: queue.hiddenByProjectScopeCount }} items in other projects`,
-                    },
-                  )}`}
-                </span>
-                <Button size="micro" variant="ghost-muted" onClick={() => setProjectScope("all")}>
-                  {gt`Show all`}
-                </Button>
-              </div>
+              <CatchUpHiddenScopeBar
+                hiddenCount={queue.hiddenByProjectScopeCount}
+                kind="items"
+                compact={isCompact}
+                onShowAllProjects={() => setProjectScope("all")}
+                testId="catch-up-hidden-scope-bar"
+              />
             ) : null}
           </div>
         )}
@@ -1088,26 +1071,19 @@ function CatchUpQueueSurface({
 
 function CatchUpDockedRightPaneInner() {
   const gt = useGT();
-  const sidebar = useSidebar();
   const mode = useCatchUpStore((state) => state.mode);
   const rightPaneWidth = useCatchUpStore((state) => state.rightPaneWidth);
   const setRightPaneWidth = useCatchUpStore((state) => state.setRightPaneWidth);
-  const toggleDockPlacement = useCatchUpStore((state) => state.toggleDockPlacement);
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
+  const paneRef = useRef<HTMLElement>(null);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const isResizing = dragWidth !== null;
   const activeWidth = dragWidth ?? rightPaneWidth;
 
-  const handleToggleDockPlacement = () => {
-    if (!sidebar.open) {
-      sidebar.setOpen(true);
-    }
-    toggleDockPlacement();
-  };
-
   const resizeDrag = useResizeDrag<HTMLDivElement>(() => {
     const startWidth = rightPaneWidth;
+    const wrapper = paneRef.current?.closest<HTMLElement>('[data-slot="sidebar-wrapper"]') ?? null;
     setDragWidth(startWidth);
     return {
       width: startWidth,
@@ -1117,16 +1093,27 @@ function CatchUpDockedRightPaneInner() {
         max: CATCH_UP_RIGHT_PANE_MAX_WIDTH,
       },
       resize(nextWidth) {
-        setDragWidth(nextWidth);
-        return nextWidth;
+        const rounded = Math.round(nextWidth);
+        setDragWidth(rounded);
+        wrapper?.style.setProperty("--catch-up-right-pane-width", `${rounded}px`);
+        return rounded;
       },
       finish(finalWidth, moved) {
         if (moved) {
           setRightPaneWidth(finalWidth);
+        } else {
+          wrapper?.style.setProperty("--catch-up-right-pane-width", `${startWidth}px`);
         }
       },
-      cleanup() {
+      cleanup(committed) {
         setDragWidth(null);
+        if (!committed) {
+          const state = useCatchUpStore.getState();
+          wrapper?.style.setProperty(
+            "--catch-up-right-pane-width",
+            state.open && state.dockPlacement === "right" ? `${startWidth}px` : "0px",
+          );
+        }
       },
     };
   });
@@ -1134,6 +1121,7 @@ function CatchUpDockedRightPaneInner() {
 
   return (
     <aside
+      ref={paneRef}
       data-slot="catch-up-right-pane"
       aria-label={mode === "approvals" ? gt`Approvals` : gt`Catch-Up Queue`}
       className={cn(
@@ -1163,7 +1151,7 @@ function CatchUpDockedRightPaneInner() {
         onDoubleClick={() => setRightPaneWidth(CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH)}
         className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none hover:bg-primary/20"
       />
-      <CatchUpQueueSurface placement="right" onToggleDockPlacement={handleToggleDockPlacement} />
+      <CatchUpQueueSurface placement="right" />
     </aside>
   );
 }
@@ -1182,12 +1170,23 @@ export function CatchUpDockedRightPane() {
 
 export function CatchUpLeftShelf() {
   const gt = useGT();
+  const sidebar = useSidebar();
   const open = useCatchUpStore((state) => state.open);
   const dockPlacement = useCatchUpStore((state) => state.dockPlacement);
   const mode = useCatchUpStore((state) => state.mode);
   const isDesktop = useMediaQuery("md");
+  const active = open && dockPlacement === "left" && isDesktop;
+  const wasActiveRef = useRef(false);
 
-  if (!open || dockPlacement !== "left" || !isDesktop) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens a collapsed desktop sidebar when left-docked Catch-Up becomes active so the shelf is never hidden off-screen
+  useEffect(() => {
+    if (active && !wasActiveRef.current && !sidebar.open) {
+      sidebar.setOpen(true);
+    }
+    wasActiveRef.current = active;
+  }, [active, sidebar]);
+
+  if (!active) {
     return null;
   }
 
@@ -1211,7 +1210,7 @@ export function CatchUpSheetHost() {
   const toggleCatchUp = useCatchUpStore((state) => state.toggleCatchUp);
   const isDesktop = useMediaQuery("md");
   const { durationMs: panelAnimationDurationMs } = usePanelAnimationSettings();
-  const popupRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register global Mod+Shift+U (Catch-Up) and Mod+Shift+Y (Approvals) shortcuts
   useEffect(() => {
@@ -1260,8 +1259,7 @@ export function CatchUpSheetHost() {
       }}
     >
       <SheetPopup
-        ref={popupRef}
-        initialFocus={popupRef}
+        initialFocus={surfaceRef}
         transitionDurationMs={panelAnimationDurationMs}
         side="right"
         layer="modal"
@@ -1271,7 +1269,7 @@ export function CatchUpSheetHost() {
         <SheetHeader className="sr-only">
           <SheetTitle>{mode === "approvals" ? <T>Approvals</T> : <T>Catch-Up Queue</T>}</SheetTitle>
         </SheetHeader>
-        {sheetOpen ? <CatchUpQueueSurface placement="sheet" /> : null}
+        {sheetOpen ? <CatchUpQueueSurface placement="sheet" surfaceRef={surfaceRef} /> : null}
       </SheetPopup>
     </Sheet>
   );

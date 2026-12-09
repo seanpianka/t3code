@@ -34,6 +34,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { cn, isMacPlatform } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { useClientSettings, useEnvironmentIdentificationMode } from "../hooks/useSettings";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import {
   PanelAnimationSuppressionProvider,
   usePanelAnimationSettings,
@@ -41,6 +42,7 @@ import {
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { CatchUpDockedRightPane } from "./catchup/CatchUpSheet";
+import { useCatchUpStore } from "./catchup/catchUpStore";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import ThreadSidebar from "./Sidebar";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
@@ -459,6 +461,10 @@ export function AppSidebarLayout({
     }
     setSidebarWidth(resolveInitialThreadSidebarWidth(null));
   };
+  const catchUpOpen = useCatchUpStore((state) => state.open);
+  const catchUpDockPlacement = useCatchUpStore((state) => state.dockPlacement);
+  const catchUpRightPaneWidth = useCatchUpStore((state) => state.rightPaneWidth);
+  const isDesktopViewport = useMediaQuery("md");
   const isWindowFullscreen = useSyncExternalStore(
     subscribeToWindowFullscreen,
     readWindowFullscreen,
@@ -471,6 +477,10 @@ export function AppSidebarLayout({
   const sidebarProviderStyle = {
     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
+    "--catch-up-right-pane-width":
+      catchUpOpen && catchUpDockPlacement === "right" && isDesktopViewport
+        ? `${catchUpRightPaneWidth}px`
+        : "0px",
     ...windowControlsInsetStyle,
   } as CSSProperties;
 

@@ -39,34 +39,25 @@ describe("catchUpStore", () => {
   });
 
   it("initializes dock placement, right pane width, and project scope with defaults", async () => {
-    const {
-      CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH,
-      CATCH_UP_RIGHT_PANE_MAX_WIDTH,
-      CATCH_UP_RIGHT_PANE_MIN_WIDTH,
-      useCatchUpStore,
-    } = await importFreshStore();
-
-    expect(CATCH_UP_RIGHT_PANE_MIN_WIDTH).toBe(320);
-    expect(CATCH_UP_RIGHT_PANE_MAX_WIDTH).toBe(560);
-    expect(CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH).toBe(380);
+    const { useCatchUpStore } = await importFreshStore();
 
     const state = useCatchUpStore.getState();
     expect(state.dockPlacement).toBe("right");
-    expect(state.rightPaneWidth).toBe(380);
+    expect(state.rightPaneWidth).toBe(420);
     expect(state.projectScope).toBe("follow-sidebar");
   });
 
   it("clamps right pane width to integer bounds and falls back to default for non-finite values", async () => {
     const { clampCatchUpRightPaneWidth } = await importFreshStore();
 
-    expect(clampCatchUpRightPaneWidth(380)).toBe(380);
+    expect(clampCatchUpRightPaneWidth(420)).toBe(420);
     expect(clampCatchUpRightPaneWidth(412.6)).toBe(413);
     expect(clampCatchUpRightPaneWidth(412.4)).toBe(412);
     expect(clampCatchUpRightPaneWidth(200)).toBe(320);
     expect(clampCatchUpRightPaneWidth(900)).toBe(560);
-    expect(clampCatchUpRightPaneWidth(Number.NaN)).toBe(380);
-    expect(clampCatchUpRightPaneWidth(Number.POSITIVE_INFINITY)).toBe(380);
-    expect(clampCatchUpRightPaneWidth(Number.NEGATIVE_INFINITY)).toBe(380);
+    expect(clampCatchUpRightPaneWidth(Number.NaN)).toBe(420);
+    expect(clampCatchUpRightPaneWidth(Number.POSITIVE_INFINITY)).toBe(420);
+    expect(clampCatchUpRightPaneWidth(Number.NEGATIVE_INFINITY)).toBe(420);
   });
 
   it("persists dock placement changes via setDockPlacement and toggleDockPlacement", async () => {
@@ -101,8 +92,8 @@ describe("catchUpStore", () => {
     expect(localStorageStub.getItem("t3code:catch-up-right-width:v1")).toBe("560");
 
     useCatchUpStore.getState().setRightPaneWidth(Number.NaN);
-    expect(useCatchUpStore.getState().rightPaneWidth).toBe(380);
-    expect(localStorageStub.getItem("t3code:catch-up-right-width:v1")).toBe("380");
+    expect(useCatchUpStore.getState().rightPaneWidth).toBe(420);
+    expect(localStorageStub.getItem("t3code:catch-up-right-width:v1")).toBe("420");
   });
 
   it("persists project scope changes via setProjectScope", async () => {
@@ -138,12 +129,12 @@ describe("catchUpStore", () => {
     const { useCatchUpStore } = await importFreshStore();
     const invalidState = useCatchUpStore.getState();
     expect(invalidState.dockPlacement).toBe("right");
-    expect(invalidState.rightPaneWidth).toBe(380);
+    expect(invalidState.rightPaneWidth).toBe(420);
     expect(invalidState.projectScope).toBe("follow-sidebar");
 
     localStorageStub.setItem("t3code:catch-up-right-width:v1", "   ");
     const blankWidthStore = await importFreshStore();
-    expect(blankWidthStore.useCatchUpStore.getState().rightPaneWidth).toBe(380);
+    expect(blankWidthStore.useCatchUpStore.getState().rightPaneWidth).toBe(420);
 
     localStorageStub.setItem("t3code:catch-up-right-width:v1", "9999");
     const clampedWidthStore = await importFreshStore();

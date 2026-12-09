@@ -515,7 +515,6 @@ describe("resolveCatchUpSidebarProjectScope", () => {
     ).toEqual({
       scopedProjectKeys: null,
       projectNames: [],
-      scopedGroupCount: 0,
     });
   });
 
@@ -527,7 +526,6 @@ describe("resolveCatchUpSidebarProjectScope", () => {
 
     expect(resolved.scopedProjectKeys).toEqual(new Set(["env-mac:proj-web"]));
     expect(resolved.projectNames).toEqual(["web"]);
-    expect(resolved.scopedGroupCount).toBe(1);
   });
 
   it("includes all memberProjectRefs for a multi-machine logical project group", () => {
@@ -540,7 +538,6 @@ describe("resolveCatchUpSidebarProjectScope", () => {
       new Set(["env-mac:proj-mac", "env-linux:proj-linux"]),
     );
     expect(resolved.projectNames).toEqual(["t3code"]);
-    expect(resolved.scopedGroupCount).toBe(1);
   });
 
   it("ignores archived groups and falls back to null when only archived groups match", () => {
@@ -552,7 +549,6 @@ describe("resolveCatchUpSidebarProjectScope", () => {
     ).toEqual({
       scopedProjectKeys: null,
       projectNames: [],
-      scopedGroupCount: 0,
     });
 
     const mixed = resolveCatchUpSidebarProjectScope({
@@ -561,7 +557,6 @@ describe("resolveCatchUpSidebarProjectScope", () => {
     });
     expect(mixed.scopedProjectKeys).toEqual(new Set(["env-mac:proj-web"]));
     expect(mixed.projectNames).toEqual(["web"]);
-    expect(mixed.scopedGroupCount).toBe(1);
   });
 });
 

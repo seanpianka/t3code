@@ -67,7 +67,6 @@ export interface CatchUpQueueResult {
 export interface ResolvedCatchUpSidebarProjectScope {
   readonly scopedProjectKeys: ReadonlySet<string> | null;
   readonly projectNames: readonly string[];
-  readonly scopedGroupCount: number;
 }
 
 export function resolveCatchUpSidebarProjectScope(input: {
@@ -77,7 +76,7 @@ export function resolveCatchUpSidebarProjectScope(input: {
   readonly canClearMissingScope?: boolean;
 }): ResolvedCatchUpSidebarProjectScope {
   if (input.sidebarProjectScopeKeys.length === 0) {
-    return { scopedProjectKeys: null, projectNames: [], scopedGroupCount: 0 };
+    return { scopedProjectKeys: null, projectNames: [] };
   }
   const archivedProjectKeys = new Set(
     input.groups.filter((group) => group.archived).map((group) => group.projectKey),
@@ -96,7 +95,7 @@ export function resolveCatchUpSidebarProjectScope(input: {
     (group) => !group.archived && resolvedKeys.has(group.projectKey),
   );
   if (chosenProjectGroups.length === 0) {
-    return { scopedProjectKeys: null, projectNames: [], scopedGroupCount: 0 };
+    return { scopedProjectKeys: null, projectNames: [] };
   }
   return {
     scopedProjectKeys: new Set(
@@ -105,7 +104,6 @@ export function resolveCatchUpSidebarProjectScope(input: {
       ),
     ),
     projectNames: chosenProjectGroups.map((group) => group.displayName),
-    scopedGroupCount: chosenProjectGroups.length,
   };
 }
 

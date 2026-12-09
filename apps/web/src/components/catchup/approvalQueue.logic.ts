@@ -43,7 +43,6 @@ export interface ApprovalQueueEnvironmentOption {
 export interface ApprovalQueueResult {
   readonly entries: ReadonlyArray<ApprovalQueueEntry>;
   readonly totalCount: number;
-  readonly scopedCount: number;
   readonly hiddenByProjectScopeCount: number;
   readonly environmentOptions: ReadonlyArray<ApprovalQueueEnvironmentOption>;
 }
@@ -154,7 +153,6 @@ export function buildApprovalQueue(input: BuildApprovalQueueInput): ApprovalQueu
   return {
     entries: filtered,
     totalCount,
-    scopedCount: scopedEntries.length,
     hiddenByProjectScopeCount,
     environmentOptions,
   };

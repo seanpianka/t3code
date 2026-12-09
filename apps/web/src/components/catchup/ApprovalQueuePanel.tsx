@@ -16,7 +16,7 @@ import {
   type RuntimeRequestId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, part, plural, T, useGT, useMessages, type Msg } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import {
   BotIcon,
   ExternalLinkIcon,
@@ -55,6 +55,7 @@ import {
   type ApprovalQueueSort,
 } from "./approvalQueue.logic";
 import { allPendingApprovalsAtom } from "./approvalQueueAtoms";
+import { CatchUpHiddenScopeBar, CatchUpHiddenScopeEmptyAction } from "./CatchUpHiddenScopeNotice";
 
 const APPROVAL_DETAIL_LABELS: Record<
   ApprovalQueueEntry["approval"]["requestKind"],
@@ -338,7 +339,7 @@ export function ApprovalQueuePanel({
   environmentId,
   sort,
   scopedProjectKeys,
-  activeProjectScopeLabel,
+  scopedProjectNames,
   onShowAllProjects,
   onNavigate,
   compact = false,
@@ -346,13 +347,15 @@ export function ApprovalQueuePanel({
   environmentId: EnvironmentId | "all";
   sort: ApprovalQueueSort;
   scopedProjectKeys: ReadonlySet<string> | null;
-  activeProjectScopeLabel: string | null;
+  scopedProjectNames: readonly string[];
   onShowAllProjects: () => void;
   onNavigate?: (() => void) | undefined;
   compact?: boolean | undefined;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
+  const singleProjectName = scopedProjectNames.length === 1 ? scopedProjectNames[0]! : null;
+  const projectCount = scopedProjectNames.length;
 
   const rawApprovals = useAtomValue(allPendingApprovalsAtom);
   const allThreads = useAtomValue(environmentThreadShells.threadShellsAtom);
@@ -396,22 +399,19 @@ export function ApprovalQueuePanel({
             <EmptyTitle>{gt`No pending approvals`}</EmptyTitle>
             <EmptyDescription>
               {queue.hiddenByProjectScopeCount > 0
-                ? activeProjectScopeLabel
-                  ? gt`No pending approvals in ${{ project: activeProjectScopeLabel }}.`
-                  : gt`No pending approvals in the selected project scope.`
+                ? singleProjectName !== null
+                  ? gt`No pending approvals in ${{ project: singleProjectName }}.`
+                  : projectCount > 1
+                    ? gt`No pending approvals in the ${{ count: projectCount }} selected projects.`
+                    : gt`No pending approvals in the selected project scope.`
                 : gt`All agents and delegated subagents across your connected machines are clear to run.`}
             </EmptyDescription>
           </EmptyHeader>
           {queue.hiddenByProjectScopeCount > 0 ? (
-            <Button size="xs" variant="outline" onClick={onShowAllProjects}>
-              {gt`${plural(
-                { count: queue.hiddenByProjectScopeCount },
-                {
-                  one: part`${{ count: queue.hiddenByProjectScopeCount }} in other projects · Show all`,
-                  other: part`${{ count: queue.hiddenByProjectScopeCount }} in other projects · Show all`,
-                },
-              )}`}
-            </Button>
+            <CatchUpHiddenScopeEmptyAction
+              hiddenCount={queue.hiddenByProjectScopeCount}
+              onShowAllProjects={onShowAllProjects}
+            />
           ) : null}
         </Empty>
       </div>
@@ -443,26 +443,13 @@ export function ApprovalQueuePanel({
         ))}
       </div>
       {queue.hiddenByProjectScopeCount > 0 ? (
-        <div
-          data-testid="approval-queue-hidden-scope-bar"
-          className={cn(
-            "flex items-center justify-between gap-2 border-t border-border/60 bg-muted/20 py-1.5 text-2xs text-muted-foreground",
-            compact ? "px-3" : "px-4",
-          )}
-        >
-          <span>
-            {gt`${plural(
-              { count: queue.hiddenByProjectScopeCount },
-              {
-                one: part`${{ count: queue.hiddenByProjectScopeCount }} approval in other projects`,
-                other: part`${{ count: queue.hiddenByProjectScopeCount }} approvals in other projects`,
-              },
-            )}`}
-          </span>
-          <Button size="micro" variant="ghost-muted" onClick={onShowAllProjects}>
-            {gt`Show all`}
-          </Button>
-        </div>
+        <CatchUpHiddenScopeBar
+          hiddenCount={queue.hiddenByProjectScopeCount}
+          kind="approvals"
+          compact={compact}
+          onShowAllProjects={onShowAllProjects}
+          testId="approval-queue-hidden-scope-bar"
+        />
       ) : null}
     </div>
   );

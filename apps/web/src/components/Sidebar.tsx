@@ -1755,6 +1755,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
 
   const readOpensPullRequestsInRightPanel = useStableCallback(() => routeThreadRef !== null);
+  const handleThreadActivate = (threadRef: ScopedThreadRef) => {
+    if (sectionByThreadKeyRef.current.get(scopedThreadKey(threadRef)) === "working") {
+      collapseWorkingShelf();
+    }
+    navigateToThread(threadRef);
+  };
+  const handleThreadActivateStable = useStableCallback(handleThreadActivate);
   const handleThreadClick = (event: ReactMouseEvent, threadRef: ScopedThreadRef) => {
     if (isSidebarNestedLinkClick(event.target)) return;
     const isMac = isMacPlatform(navigator.platform);
@@ -1783,19 +1790,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (isTrailingDoubleClick(event.detail) && routeThreadKey === threadKey) {
       return;
     }
-    if (sectionByThreadKeyRef.current.get(threadKey) === "working") {
-      collapseWorkingShelf();
-    }
-    navigateToThread(threadRef);
+    handleThreadActivate(threadRef);
   };
   const handleThreadClickStable = useStableCallback(handleThreadClick);
-  const handleThreadActivate = (threadRef: ScopedThreadRef) => {
-    if (sectionByThreadKeyRef.current.get(scopedThreadKey(threadRef)) === "working") {
-      collapseWorkingShelf();
-    }
-    navigateToThread(threadRef);
-  };
-  const handleThreadActivateStable = useStableCallback(handleThreadActivate);
 
   // Snapshot navigation before partition mutation; background parks use a null plan.
   const planForwardNavigation = (

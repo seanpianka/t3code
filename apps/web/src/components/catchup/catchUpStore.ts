@@ -8,7 +8,7 @@ export type CatchUpProjectScope = "follow-sidebar" | "all";
 
 export const CATCH_UP_RIGHT_PANE_MIN_WIDTH = 320;
 export const CATCH_UP_RIGHT_PANE_MAX_WIDTH = 560;
-export const CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH = 380;
+export const CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH = 420;
 
 const DISMISSED_STORAGE_KEY = "t3code:catch-up-dismissed:v1";
 const DOCK_PLACEMENT_STORAGE_KEY = "t3code:catch-up-dock:v1";
@@ -24,63 +24,54 @@ export function clampCatchUpRightPaneWidth(width: number): number {
   );
 }
 
-function loadDockPlacement(): CatchUpDockPlacement {
-  if (typeof window === "undefined") return "right";
+function readStorageItem(key: string): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(DOCK_PLACEMENT_STORAGE_KEY);
-    return raw === "left" || raw === "right" ? raw : "right";
+    return window.localStorage.getItem(key);
   } catch {
-    return "right";
+    return null;
   }
+}
+
+function writeStorageItem(key: string, value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {}
+}
+
+function loadDockPlacement(): CatchUpDockPlacement {
+  const raw = readStorageItem(DOCK_PLACEMENT_STORAGE_KEY);
+  return raw === "left" || raw === "right" ? raw : "right";
 }
 
 function saveDockPlacement(dockPlacement: CatchUpDockPlacement): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(DOCK_PLACEMENT_STORAGE_KEY, dockPlacement);
-  } catch {}
+  writeStorageItem(DOCK_PLACEMENT_STORAGE_KEY, dockPlacement);
 }
 
 function loadRightPaneWidth(): number {
-  if (typeof window === "undefined") return CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH;
-  try {
-    const raw = window.localStorage.getItem(RIGHT_PANE_WIDTH_STORAGE_KEY);
-    if (!raw || raw.trim().length === 0) return CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH;
-    return clampCatchUpRightPaneWidth(Number(raw));
-  } catch {
-    return CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH;
-  }
+  const raw = readStorageItem(RIGHT_PANE_WIDTH_STORAGE_KEY);
+  if (!raw || raw.trim().length === 0) return CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH;
+  return clampCatchUpRightPaneWidth(Number(raw));
 }
 
 function saveRightPaneWidth(width: number): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(RIGHT_PANE_WIDTH_STORAGE_KEY, String(width));
-  } catch {}
+  writeStorageItem(RIGHT_PANE_WIDTH_STORAGE_KEY, String(width));
 }
 
 function loadProjectScope(): CatchUpProjectScope {
-  if (typeof window === "undefined") return "follow-sidebar";
-  try {
-    const raw = window.localStorage.getItem(PROJECT_SCOPE_STORAGE_KEY);
-    return raw === "follow-sidebar" || raw === "all" ? raw : "follow-sidebar";
-  } catch {
-    return "follow-sidebar";
-  }
+  const raw = readStorageItem(PROJECT_SCOPE_STORAGE_KEY);
+  return raw === "follow-sidebar" || raw === "all" ? raw : "follow-sidebar";
 }
 
 function saveProjectScope(projectScope: CatchUpProjectScope): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(PROJECT_SCOPE_STORAGE_KEY, projectScope);
-  } catch {}
+  writeStorageItem(PROJECT_SCOPE_STORAGE_KEY, projectScope);
 }
 
 function loadDismissedMap(): Record<string, string> {
-  if (typeof window === "undefined") return {};
+  const raw = readStorageItem(DISMISSED_STORAGE_KEY);
+  if (!raw) return {};
   try {
-    const raw = window.localStorage.getItem(DISMISSED_STORAGE_KEY);
-    if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
     const next: Record<string, string> = {};
@@ -94,19 +85,16 @@ function loadDismissedMap(): Record<string, string> {
 }
 
 function saveDismissedMap(map: Record<string, string>): void {
-  if (typeof window === "undefined") return;
-  try {
-    const entries = Object.entries(map);
-    const bounded =
-      entries.length <= MAX_DISMISSED_ENTRIES
-        ? map
-        : Object.fromEntries(
-            entries
-              .toSorted((left, right) => Date.parse(right[1]) - Date.parse(left[1]))
-              .slice(0, MAX_DISMISSED_ENTRIES),
-          );
-    window.localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify(bounded));
-  } catch {}
+  const entries = Object.entries(map);
+  const bounded =
+    entries.length <= MAX_DISMISSED_ENTRIES
+      ? map
+      : Object.fromEntries(
+          entries
+            .toSorted((left, right) => Date.parse(right[1]) - Date.parse(left[1]))
+            .slice(0, MAX_DISMISSED_ENTRIES),
+        );
+  writeStorageItem(DISMISSED_STORAGE_KEY, JSON.stringify(bounded));
 }
 
 interface CatchUpStoreState {

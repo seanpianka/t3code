@@ -21,7 +21,7 @@ import { act, render } from "../../../test/render";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
 import type { RawThreadApproval } from "./approvalQueue.logic";
-import { useCatchUpStore } from "./catchUpStore";
+import { CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH, useCatchUpStore } from "./catchUpStore";
 
 const ENV_MAC = EnvironmentId.make("env-mac");
 const PROJ_ALPHA = ProjectId.make("proj-alpha");
@@ -366,7 +366,7 @@ function setupFixture() {
     showDismissed: false,
     dismissedByThreadKey: {},
     dockPlacement: "right",
-    rightPaneWidth: 380,
+    rightPaneWidth: CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH,
     projectScope: "follow-sidebar",
   });
   useUiStateStore.setState({
@@ -383,7 +383,7 @@ function setupFixture() {
       showDismissed: false,
       dismissedByThreadKey: {},
       dockPlacement: "right",
-      rightPaneWidth: 380,
+      rightPaneWidth: CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH,
       projectScope: "follow-sidebar",
     });
     useUiStateStore.setState({
@@ -394,21 +394,15 @@ function setupFixture() {
   });
 
   return {
-    stack,
     registry,
+    [Symbol.dispose]: () => stack.dispose(),
   };
 }
 
 describe("Catch-Up dockable & project-scoped UI", () => {
   it("renders a non-blocking docked right pane with container-scoped triage and stays open on navigation", async () => {
     await page.viewport(1280, 800);
-    using fixture = (() => {
-      const result = setupFixture();
-      return {
-        registry: result.registry,
-        [Symbol.dispose]: () => result.stack.dispose(),
-      };
-    })();
+    using fixture = setupFixture();
 
     await using screen = await render(
       <RegistryContext.Provider value={fixture.registry}>
@@ -421,12 +415,18 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       </RegistryContext.Provider>,
     );
 
+    const sidebarWrapper = screen.container.querySelector<HTMLElement>(
+      '[data-slot="sidebar-wrapper"]',
+    )!;
+    expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("0px");
+
     await act(() => {
       useCatchUpStore.getState().openCatchUp();
     });
 
     await vi.waitFor(() => {
       expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
+      expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("420px");
     });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
 
@@ -468,18 +468,13 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     await vi.waitFor(() => {
       expect(useCatchUpStore.getState().open).toBe(false);
       expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).toBeNull();
+      expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("0px");
     });
   });
 
   it("toggles dock placement between the right pane and the left sidebar shelf while preserving mode", async () => {
     await page.viewport(1280, 800);
-    using fixture = (() => {
-      const result = setupFixture();
-      return {
-        registry: result.registry,
-        [Symbol.dispose]: () => result.stack.dispose(),
-      };
-    })();
+    using fixture = setupFixture();
 
     await using screen = await render(
       <RegistryContext.Provider value={fixture.registry}>
@@ -490,7 +485,9 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       </RegistryContext.Provider>,
     );
 
-    const sidebarWrapper = screen.container.querySelector('[data-slot="sidebar-wrapper"]')!;
+    const sidebarWrapper = screen.container.querySelector<HTMLElement>(
+      '[data-slot="sidebar-wrapper"]',
+    )!;
 
     await act(() => {
       useCatchUpStore.getState().openCatchUp({ mode: "approvals" });
@@ -499,6 +496,7 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     await vi.waitFor(() => {
       expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
       expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).toBeNull();
+      expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("420px");
     });
 
     // Collapse the desktop sidebar first, then dock right -> left to verify it auto-expands.
@@ -513,6 +511,7 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       expect(useCatchUpStore.getState().dockPlacement).toBe("left");
       expect(useCatchUpStore.getState().mode).toBe("approvals");
       expect(sidebarWrapper.getAttribute("data-sidebar-state")).toBe("expanded");
+      expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("0px");
       expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).toBeNull();
       expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).not.toBeNull();
     });
@@ -524,6 +523,24 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       .element(screen.getByRole("button", { name: "Alpha Approval Thread" }))
       .toBeVisible();
     expect(leftShelf.scrollWidth).toBeLessThanOrEqual(leftShelf.clientWidth);
+
+    // Close, collapse sidebar, and reopen directly while docked left to verify universal auto-expand.
+    await act(() => {
+      useCatchUpStore.getState().closeCatchUp();
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Toggle main sidebar" }));
+    await vi.waitFor(() => {
+      expect(sidebarWrapper.getAttribute("data-sidebar-state")).toBe("collapsed");
+      expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).toBeNull();
+    });
+
+    await act(() => {
+      useCatchUpStore.getState().openCatchUp();
+    });
+    await vi.waitFor(() => {
+      expect(sidebarWrapper.getAttribute("data-sidebar-state")).toBe("expanded");
+      expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).not.toBeNull();
+    });
 
     // Narrow viewports fall back to the mobile sheet even when desktop dockPlacement is "left".
     await page.viewport(375, 800);
@@ -543,6 +560,7 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     await vi.waitFor(() => {
       expect(useCatchUpStore.getState().dockPlacement).toBe("right");
       expect(useCatchUpStore.getState().mode).toBe("approvals");
+      expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("420px");
       expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
       expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).toBeNull();
     });
@@ -550,13 +568,7 @@ describe("Catch-Up dockable & project-scoped UI", () => {
 
   it("scopes both Unread and Approvals queues to the active sidebar project and allows showing all projects", async () => {
     await page.viewport(1280, 800);
-    using fixture = (() => {
-      const result = setupFixture();
-      return {
-        registry: result.registry,
-        [Symbol.dispose]: () => result.stack.dispose(),
-      };
-    })();
+    using fixture = setupFixture();
 
     useUiStateStore.setState({ sidebarProjectScopeKeys: [ALPHA_GROUP_KEY] });
 
