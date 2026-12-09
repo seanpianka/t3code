@@ -462,6 +462,13 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     });
     expect(useCatchUpStore.getState().open).toBe(true);
     expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
+
+    // Pressing Escape while a button inside the docked pane has focus closes it.
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => {
+      expect(useCatchUpStore.getState().open).toBe(false);
+      expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).toBeNull();
+    });
   });
 
   it("toggles dock placement between the right pane and the left sidebar shelf while preserving mode", async () => {
@@ -483,6 +490,8 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       </RegistryContext.Provider>,
     );
 
+    const sidebarWrapper = screen.container.querySelector('[data-slot="sidebar-wrapper"]')!;
+
     await act(() => {
       useCatchUpStore.getState().openCatchUp({ mode: "approvals" });
     });
@@ -492,13 +501,41 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).toBeNull();
     });
 
+    // Collapse the desktop sidebar first, then dock right -> left to verify it auto-expands.
+    await userEvent.click(screen.getByRole("button", { name: "Toggle main sidebar" }));
+    await vi.waitFor(() => {
+      expect(sidebarWrapper.getAttribute("data-sidebar-state")).toBe("collapsed");
+    });
+
     await userEvent.click(screen.getByTestId("catch-up-dock-toggle"));
 
     await vi.waitFor(() => {
       expect(useCatchUpStore.getState().dockPlacement).toBe("left");
       expect(useCatchUpStore.getState().mode).toBe("approvals");
+      expect(sidebarWrapper.getAttribute("data-sidebar-state")).toBe("expanded");
       expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).toBeNull();
       expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).not.toBeNull();
+    });
+
+    const leftShelf = screen.container.querySelector<HTMLElement>(
+      '[data-slot="catch-up-left-shelf"]',
+    )!;
+    await expect
+      .element(screen.getByRole("button", { name: "Alpha Approval Thread" }))
+      .toBeVisible();
+    expect(leftShelf.scrollWidth).toBeLessThanOrEqual(leftShelf.clientWidth);
+
+    // Narrow viewports fall back to the mobile sheet even when desktop dockPlacement is "left".
+    await page.viewport(375, 800);
+    await vi.waitFor(() => {
+      expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).toBeNull();
+      expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    });
+
+    await page.viewport(1280, 800);
+    await vi.waitFor(() => {
+      expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).not.toBeNull();
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
     });
 
     await userEvent.click(screen.getByTestId("catch-up-dock-toggle"));

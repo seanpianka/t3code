@@ -45,6 +45,7 @@ import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/c
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "~/components/ui/sheet";
+import { useSidebar } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -416,7 +417,13 @@ function useCatchUpProjectScope() {
   };
 }
 
-function CatchUpQueueSurface({ placement }: { placement: CatchUpSurfacePlacement }) {
+function CatchUpQueueSurface({
+  placement,
+  onToggleDockPlacement,
+}: {
+  placement: CatchUpSurfacePlacement;
+  onToggleDockPlacement?: (() => void) | undefined;
+}) {
   const gt = useGT();
   const navigate = useNavigate();
   const {
@@ -566,19 +573,27 @@ function CatchUpQueueSurface({ placement }: { placement: CatchUpSurfacePlacement
   const handleTriageKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const target = event.target;
+    if (event.key === "Escape") {
+      if (event.defaultPrevented || event.repeat) return;
+      if (
+        target instanceof HTMLElement &&
+        target.closest(
+          "input, textarea, select, [contenteditable='true'], [role='menu'], [role='menuitem'], [role='menuitemradio']",
+        ) !== null
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      closeCatchUp();
+      return;
+    }
     if (
       target instanceof HTMLElement &&
       target.closest(
         "input, textarea, select, [contenteditable='true'], button, a, [role='menu'], [role='menuitem'], [role='menuitemradio'], [role='tab']",
       ) !== null
     ) {
-      return;
-    }
-    if (event.key === "Escape") {
-      if (event.repeat) return;
-      event.preventDefault();
-      event.stopPropagation();
-      closeCatchUp();
       return;
     }
     if (isApprovalsMode) return;
@@ -684,7 +699,7 @@ function CatchUpQueueSurface({ placement }: { placement: CatchUpSurfacePlacement
       data-slot="catch-up-surface"
       tabIndex={-1}
       onKeyDown={handleTriageKeyDown}
-      className="flex min-h-0 flex-1 flex-col outline-none"
+      className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"
     >
       <div
         className={cn(
@@ -738,7 +753,7 @@ function CatchUpQueueSurface({ placement }: { placement: CatchUpSurfacePlacement
                   variant="ghost-muted"
                   data-testid="catch-up-dock-toggle"
                   aria-label={dockToggleLabel}
-                  onClick={toggleDockPlacement}
+                  onClick={onToggleDockPlacement ?? toggleDockPlacement}
                 />
               }
               label={dockToggleLabel}
@@ -768,30 +783,32 @@ function CatchUpQueueSurface({ placement }: { placement: CatchUpSurfacePlacement
           isCompact ? "px-3" : "px-4",
         )}
       >
-        <ToggleGroup
-          variant="segmented"
-          value={[mode]}
-          onValueChange={(nextValues) => {
-            const next = nextValues[0] as CatchUpMode | undefined;
-            if (next) setMode(next);
-          }}
-        >
-          {modeTabs.map((tab) => (
-            <Toggle key={tab.value} value={tab.value}>
-              <span>{tab.label}</span>
-              {tab.value !== "recent" && tab.count > 0 ? (
-                <span
-                  className={cn(
-                    "text-2xs tabular-nums",
-                    tab.value === "approvals" ? "text-warning-foreground" : "opacity-70",
-                  )}
-                >
-                  {tab.count}
-                </span>
-              ) : null}
-            </Toggle>
-          ))}
-        </ToggleGroup>
+        <div className="min-w-0 max-w-full overflow-x-auto">
+          <ToggleGroup
+            variant="segmented"
+            value={[mode]}
+            onValueChange={(nextValues) => {
+              const next = nextValues[0] as CatchUpMode | undefined;
+              if (next) setMode(next);
+            }}
+          >
+            {modeTabs.map((tab) => (
+              <Toggle key={tab.value} value={tab.value}>
+                <span>{tab.label}</span>
+                {tab.value !== "recent" && tab.count > 0 ? (
+                  <span
+                    className={cn(
+                      "text-2xs tabular-nums",
+                      tab.value === "approvals" ? "text-warning-foreground" : "opacity-70",
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                ) : null}
+              </Toggle>
+            ))}
+          </ToggleGroup>
+        </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-1">
           {hasSidebarProjectFilter && activeProjectScopeLabel !== null ? (
@@ -1071,14 +1088,23 @@ function CatchUpQueueSurface({ placement }: { placement: CatchUpSurfacePlacement
 
 function CatchUpDockedRightPaneInner() {
   const gt = useGT();
+  const sidebar = useSidebar();
   const mode = useCatchUpStore((state) => state.mode);
   const rightPaneWidth = useCatchUpStore((state) => state.rightPaneWidth);
   const setRightPaneWidth = useCatchUpStore((state) => state.setRightPaneWidth);
+  const toggleDockPlacement = useCatchUpStore((state) => state.toggleDockPlacement);
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const isResizing = dragWidth !== null;
   const activeWidth = dragWidth ?? rightPaneWidth;
+
+  const handleToggleDockPlacement = () => {
+    if (!sidebar.open) {
+      sidebar.setOpen(true);
+    }
+    toggleDockPlacement();
+  };
 
   const resizeDrag = useResizeDrag<HTMLDivElement>(() => {
     const startWidth = rightPaneWidth;
@@ -1135,9 +1161,9 @@ function CatchUpDockedRightPaneInner() {
         onPointerCancel={drag.onPointerCancel}
         onLostPointerCapture={drag.onLostPointerCapture}
         onDoubleClick={() => setRightPaneWidth(CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH)}
-        className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize hover:bg-primary/20"
+        className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none hover:bg-primary/20"
       />
-      <CatchUpQueueSurface placement="right" />
+      <CatchUpQueueSurface placement="right" onToggleDockPlacement={handleToggleDockPlacement} />
     </aside>
   );
 }
@@ -1159,8 +1185,9 @@ export function CatchUpLeftShelf() {
   const open = useCatchUpStore((state) => state.open);
   const dockPlacement = useCatchUpStore((state) => state.dockPlacement);
   const mode = useCatchUpStore((state) => state.mode);
+  const isDesktop = useMediaQuery("md");
 
-  if (!open || dockPlacement !== "left") {
+  if (!open || dockPlacement !== "left" || !isDesktop) {
     return null;
   }
 
@@ -1168,7 +1195,7 @@ export function CatchUpLeftShelf() {
     <section
       data-slot="catch-up-left-shelf"
       aria-label={mode === "approvals" ? gt`Approvals` : gt`Catch-Up Queue`}
-      className="flex max-h-[45dvh] min-h-0 flex-col border-b border-sidebar-border bg-sidebar"
+      className="flex max-h-[45dvh] min-h-0 min-w-0 flex-col border-b border-sidebar-border bg-sidebar"
     >
       <CatchUpQueueSurface placement="left" />
     </section>
@@ -1178,7 +1205,6 @@ export function CatchUpLeftShelf() {
 export function CatchUpSheetHost() {
   const open = useCatchUpStore((state) => state.open);
   const mode = useCatchUpStore((state) => state.mode);
-  const dockPlacement = useCatchUpStore((state) => state.dockPlacement);
   const setOpen = useCatchUpStore((state) => state.setOpen);
   const openCatchUp = useCatchUpStore((state) => state.openCatchUp);
   const closeCatchUp = useCatchUpStore((state) => state.closeCatchUp);
@@ -1221,7 +1247,7 @@ export function CatchUpSheetHost() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [closeCatchUp, mode, open, openCatchUp, toggleCatchUp]);
 
-  const sheetOpen = open && !isDesktop && dockPlacement === "right";
+  const sheetOpen = open && !isDesktop;
 
   return (
     <Sheet
