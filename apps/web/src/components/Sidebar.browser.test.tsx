@@ -1076,3 +1076,253 @@ describe("sidebar thread card layout", () => {
     expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
   });
 });
+
+describe("sidebar working section", () => {
+  function makeWorkingThread(
+    projectId: ProjectId,
+    environmentId: EnvironmentId,
+    id: string,
+    title: string,
+    running: boolean,
+  ): EnvironmentThreadShell {
+    return makeThreadFixture({
+      environmentId,
+      id: ThreadId.make(id),
+      projectId,
+      title,
+      runtime: running
+        ? {
+            status: "running",
+            activeRunId: RunId.make(`run-${id}`),
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            providerName: "Codex",
+            lastError: null,
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          }
+        : null,
+      latestRun: running
+        ? {
+            runId: RunId.make(`run-${id}`),
+            status: "running",
+            requestedAt: "2026-01-01T00:00:00.000Z",
+            startedAt: "2026-01-01T00:00:00.000Z",
+            completedAt: null,
+            assistantMessageId: null,
+          }
+        : {
+            runId: RunId.make(`run-${id}`),
+            status: "completed",
+            requestedAt: "2026-01-01T00:00:00.000Z",
+            startedAt: "2026-01-01T00:00:00.000Z",
+            completedAt: "2026-01-01T00:05:00.000Z",
+            assistantMessageId: null,
+          },
+    });
+  }
+
+  it.each([
+    { mode: "inbox", boringSidebarEnabled: false },
+    { mode: "project-folder", boringSidebarEnabled: true },
+  ] as const)(
+    "renders Working at the top and collapsed with 0 rows even when active route is working ($mode mode)",
+    async ({ boringSidebarEnabled }) => {
+      using stack = new DisposableStack();
+      const previousSettings = getClientSettings();
+      stack.defer(() => __setClientSettingsForTests(previousSettings));
+      __setClientSettingsForTests({
+        ...DEFAULT_CLIENT_SETTINGS,
+        boringSidebarEnabled,
+        sidebarWorkingShelfEnabled: true,
+      });
+
+      const proj = project("web");
+      const pinnedThread = makeThreadFixture({
+        environmentId: proj.environmentId,
+        id: ThreadId.make("thread-pinned"),
+        projectId: proj.id,
+        title: "Pinned thread",
+        pinnedAt: "2026-01-01T00:00:00.000Z",
+      });
+      const activeThread = makeThreadFixture({
+        environmentId: proj.environmentId,
+        id: ThreadId.make("thread-active"),
+        projectId: proj.id,
+        title: "Active thread",
+      });
+      const workingThread = makeWorkingThread(
+        proj.id,
+        proj.environmentId,
+        "thread-working",
+        "Working thread",
+        true,
+      );
+      const workingRef = scopeThreadRef(workingThread.environmentId, workingThread.id);
+
+      vi.mocked(useProjects).mockReturnValue([proj]);
+      vi.mocked(useQuietThreadShells).mockReturnValue([pinnedThread, activeThread, workingThread]);
+      vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: workingRef });
+      vi.mocked(useHandleNewThread).mockReturnValue({
+        activeDraftThread: null,
+        activeThread: null,
+        defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+        defaultProjectFallbackReady: true,
+        handleNewThread: vi.fn().mockResolvedValue(null),
+        routeDraftId: null,
+        routeThreadRef: workingRef,
+      });
+      stack.defer(() => {
+        vi.mocked(useProjects).mockReset();
+        vi.mocked(useQuietThreadShells).mockReset();
+        vi.mocked(useThreadRouteTarget).mockReset();
+        vi.mocked(useHandleNewThread).mockReset();
+      });
+
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+
+      const workingHeader = screen.getByTestId("sidebar-working-header");
+      const workingToggle = screen.getByTestId("sidebar-working-shelf-toggle");
+      await expect.element(workingHeader).toBeInTheDocument();
+      await expect.element(workingToggle).toHaveAttribute("aria-expanded", "false");
+      await expect.element(screen.getByText("Working thread")).not.toBeInTheDocument();
+      expect(screen.container.querySelector('[data-thread-item$="thread-working"]')).toBeNull();
+
+      const workingHeaderEl = workingHeader.element();
+      const pinnedEl = screen.getByText("Pinned thread").first().element();
+      expect(
+        workingHeaderEl.compareDocumentPosition(pinnedEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      if (boringSidebarEnabled) {
+        const folderHeader = screen.getByTestId("sidebar-project-folder").first().element();
+        expect(
+          workingHeaderEl.compareDocumentPosition(folderHeader) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      } else {
+        const activeEl = screen.getByText("Active thread").first().element();
+        expect(
+          workingHeaderEl.compareDocumentPosition(activeEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
+    },
+  );
+
+  it("expands on click, auto-collapses on working thread click or Enter, hides at 0, and stays collapsed when working resumes", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
+      sidebarWorkingShelfEnabled: true,
+    });
+
+    const proj = project("web");
+    const activeThread = makeThreadFixture({
+      environmentId: proj.environmentId,
+      id: ThreadId.make("thread-active"),
+      projectId: proj.id,
+      title: "Active thread",
+    });
+    const workingThread = makeWorkingThread(
+      proj.id,
+      proj.environmentId,
+      "thread-working",
+      "Working thread",
+      true,
+    );
+    const finishedWorkingThread = makeWorkingThread(
+      proj.id,
+      proj.environmentId,
+      "thread-working",
+      "Working thread",
+      false,
+    );
+    const activeRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([activeThread, workingThread]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: activeRef });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: activeRef,
+    });
+    stack.defer(() => {
+      vi.mocked(useProjects).mockReset();
+      vi.mocked(useQuietThreadShells).mockReset();
+      vi.mocked(useThreadRouteTarget).mockReset();
+      vi.mocked(useHandleNewThread).mockReset();
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+      { router: "/local/thread-active" },
+    );
+    const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
+
+    const workingToggle = screen.getByTestId("sidebar-working-shelf-toggle");
+    await expect.element(workingToggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(screen.getByText("Working thread")).not.toBeInTheDocument();
+
+    // Expand Working 1.
+    await userEvent.click(workingToggle);
+    await expect.element(workingToggle).toHaveAttribute("aria-expanded", "true");
+    await expect.element(screen.getByText("Working thread")).toBeVisible();
+
+    // Click working thread row -> navigates AND auto-collapses Working.
+    await userEvent.click(screen.getByText("Working thread"));
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ threadId: "thread-working" }) }),
+    );
+    await expect.element(workingToggle).toHaveAttribute("aria-expanded", "false");
+    await expect.element(screen.getByText("Working thread")).not.toBeInTheDocument();
+
+    // Expand again, then activate via keyboard Enter -> navigates AND auto-collapses.
+    navigate.mockClear();
+    await userEvent.click(workingToggle);
+    await expect.element(workingToggle).toHaveAttribute("aria-expanded", "true");
+    const workingRowButton = screen.container.querySelector<HTMLElement>(
+      '[data-sidebar-parent="shelf:working"][data-sidebar-row]',
+    )!;
+    await act(() => workingRowButton.focus());
+    await userEvent.keyboard("{Enter}");
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ threadId: "thread-working" }) }),
+    );
+    await expect.element(workingToggle).toHaveAttribute("aria-expanded", "false");
+
+    // Expand again, then rerender with 0 working threads -> header disappears completely.
+    await userEvent.click(workingToggle);
+    await expect.element(workingToggle).toHaveAttribute("aria-expanded", "true");
+    vi.mocked(useQuietThreadShells).mockReturnValue([activeThread, finishedWorkingThread]);
+    await screen.rerender(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByTestId("sidebar-working-header")).not.toBeInTheDocument();
+
+    // Rerender with a working thread again -> reappears collapsed, NOT auto-popping open.
+    vi.mocked(useQuietThreadShells).mockReturnValue([activeThread, workingThread]);
+    await screen.rerender(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByTestId("sidebar-working-header")).toBeInTheDocument();
+    await expect
+      .element(screen.getByTestId("sidebar-working-shelf-toggle"))
+      .toHaveAttribute("aria-expanded", "false");
+    await expect.element(screen.getByText("Working thread")).not.toBeInTheDocument();
+  });
+});
