@@ -254,6 +254,35 @@ function classifyThread(
   };
 }
 
+export type ThreadTabAttention = "attention" | "unread" | null;
+
+export function deriveThreadTabAttention(
+  thread: EnvironmentThreadShell,
+  localVisitedAtByKey: Readonly<Record<string, string>>,
+): ThreadTabAttention {
+  const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+  const lastVisitedAt = resolveEffectiveLastVisitedAt(thread, key, localVisitedAtByKey);
+  const classified = classifyThread(thread, lastVisitedAt);
+  if (classified === null) return null;
+  if (
+    classified.kind === "approval" ||
+    classified.kind === "input" ||
+    classified.kind === "request" ||
+    classified.kind === "limited"
+  ) {
+    return "attention";
+  }
+  if (
+    (classified.kind === "failed" ||
+      classified.kind === "completed" ||
+      classified.kind === "settled") &&
+    classified.isUnread
+  ) {
+    return "unread";
+  }
+  return null;
+}
+
 function resolveRunDurationMs(thread: EnvironmentThreadShell): number | null {
   const startMs =
     parseIsoMs(thread.latestRun?.startedAt) ?? parseIsoMs(thread.latestRun?.requestedAt);
