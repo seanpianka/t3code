@@ -1133,6 +1133,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const renamingOriginalTitleRef = useRef("");
   const settlingThreadKeysRef = useRef(new Set<string>());
   const threadListRef = useRef<HTMLUListElement | null>(null);
+  const sidebarTreeContainerRef = useRef<HTMLDivElement | null>(null);
   const searchResultsListRef = useRef<HTMLUListElement | null>(null);
   const sidebarContentRef = useRef<HTMLDivElement | null>(null);
   const dragLabelOffsetRef = useRef(0);
@@ -1937,6 +1938,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     restrictBelowPins,
     restrictToFirstScrollableAncestor,
   ];
+  const attachSidebarTreeRef = (node: HTMLDivElement) => {
+    sidebarTreeContainerRef.current = node;
+    const detachTree = attachSidebarTree(node);
+    return () => {
+      detachTree?.();
+      if (sidebarTreeContainerRef.current === node) sidebarTreeContainerRef.current = null;
+    };
+  };
   const attachListMotionRef = (node: HTMLUListElement) => {
     threadListRef.current = node;
     const motion = createSidebarListMotion(node);
@@ -2106,7 +2115,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         onPending: () => {},
         onStart: () => sweepTo(originKey),
         onMove: ({ y }) =>
-          sweepTo(threadListRef.current && sidebarThreadKeyAtY(threadListRef.current, y)),
+          sweepTo(
+            sidebarTreeContainerRef.current &&
+              sidebarThreadKeyAtY(sidebarTreeContainerRef.current, y),
+          ),
         onEnd: () => {
           const keys = sweptKeys.filter(canApply);
           if (action === "settle") {
@@ -2340,6 +2352,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const shelfLayoutKey = [
     workingThreads.length > 0,
     workingShelfExpanded,
+    visibleWorkingThreads.length,
     snoozedShelfExpanded,
     settledShelfExpanded,
     showEmptyState,
@@ -3927,8 +3940,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
           {!isSearchingThreads ? (
             <div
-              ref={attachSidebarTree}
-              className={cn("flex flex-col", sidebarListItems.length > 0 && "flex-1")}
+              ref={attachSidebarTreeRef}
+              className={cn(
+                "flex flex-col",
+                sidebarListItems.length > 0 && "flex-1",
+                actionSweep !== null && "**:pointer-events-none",
+              )}
             >
               <DndContext
                 sensors={dndSensors}
@@ -4378,7 +4395,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           className={cn(
                             "relative flex flex-col gap-px",
                             sidebarListItems.length > 0 && "flex-1",
-                            actionSweep !== null && "**:pointer-events-none",
                             // Projected rows (two boundary labels, two hints) extend the scroll range; a range that
                             // shrinks as the target changes clamps scrollTop and flips the target under a still pointer.
                             dragState !== null &&
