@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import {
   ArchiveRestoreIcon,
   ArrowDownUpIcon,
@@ -13,11 +14,14 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   ClockIcon,
+  FolderIcon,
   GitBranchIcon,
   InboxIcon,
   MailIcon,
   MailOpenIcon,
   MessageCircleQuestionIcon,
+  PanelLeftIcon,
+  PanelRightIcon,
   RotateCcwIcon,
   ServerIcon,
   ShieldQuestionIcon,
@@ -43,28 +47,38 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "~/components/ui/sheet";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useNowMinute } from "~/hooks/useNowMinute";
-import { useStableCallback } from "~/hooks/useStableCallback";
+import { useResizeDrag } from "~/hooks/useResizeDrag";
+import { useClientSettings } from "~/hooks/useSettings";
+import { useSidebarProjectGroups } from "~/hooks/useSidebarProjectGroups";
 import { useAcknowledgeThreadWoke, useThreadActions } from "~/hooks/useThreadActions";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { usePanelAnimationSettings } from "~/panelAnimations";
+import { useAllEnvironmentProjectSnapshotsReady } from "~/state/entities";
 import { environmentSummaries } from "~/state/presentation";
 import { environmentProjects } from "~/state/projects";
 import { environmentThreadShells } from "~/state/threads";
 import { useUiStateStore } from "~/uiStateStore";
 import { ApprovalQueuePanel } from "./ApprovalQueuePanel";
-import type { ApprovalQueueSort } from "./approvalQueue.logic";
-import { pendingApprovalThreadCountAtom } from "./approvalQueueAtoms";
+import { selectThreadsWithPendingApprovals, type ApprovalQueueSort } from "./approvalQueue.logic";
 import {
   deriveCatchUpQueue,
   formatDurationCompact,
+  resolveCatchUpSidebarProjectScope,
   type CatchUpItem,
   type CatchUpKind,
   type CatchUpMode,
   type CatchUpWindow,
 } from "./catchUpQueue.logic";
 import { useCatchUpRecap } from "./catchUpRecaps";
-import { useCatchUpStore } from "./catchUpStore";
+import {
+  CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH,
+  CATCH_UP_RIGHT_PANE_MAX_WIDTH,
+  CATCH_UP_RIGHT_PANE_MIN_WIDTH,
+  useCatchUpStore,
+  type CatchUpProjectScope,
+} from "./catchUpStore";
 
 const MAX_AUTO_RECAP_ITEMS = 20;
 
@@ -124,6 +138,7 @@ function CatchUpQueueRow({
   index,
   selected,
   expanded,
+  compact,
   showEnvironmentName,
   onSelect,
   onToggleExpand,
@@ -138,6 +153,7 @@ function CatchUpQueueRow({
   index: number;
   selected: boolean;
   expanded: boolean;
+  compact: boolean;
   showEnvironmentName: boolean;
   onSelect: () => void;
   onToggleExpand: () => void;
@@ -185,7 +201,8 @@ function CatchUpQueueRow({
       data-selected={selected ? "true" : undefined}
       onMouseEnter={onSelect}
       className={cn(
-        "group/catchup-row relative px-4 py-3 transition-colors",
+        "group/catchup-row relative transition-colors",
+        compact ? "px-3 py-2.5" : "px-4 py-3",
         item.needsAttention && "border-l-2 border-l-warning",
         selected ? "bg-accent/55" : "hover:bg-accent/35",
         item.isDismissed && "opacity-60",
@@ -357,7 +374,49 @@ function CatchUpQueueRow({
   );
 }
 
-function CatchUpSheetContent() {
+type CatchUpSurfacePlacement = "right" | "left" | "sheet";
+
+function useCatchUpProjectScope() {
+  const gt = useGT();
+  const projectScope = useCatchUpStore((state) => state.projectScope);
+  const sidebarProjectScopeKeys = useUiStateStore((state) => state.sidebarProjectScopeKeys);
+  const projectGroups = useSidebarProjectGroups();
+  const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const allProjectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
+  const allProjectConfigsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
+
+  const resolved = resolveCatchUpSidebarProjectScope({
+    groups: projectGroups,
+    sidebarProjectScopeKeys,
+    settings: projectGroupingSettings,
+    canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
+  });
+
+  const hasSidebarProjectFilter = resolved.scopedProjectKeys !== null;
+  const effectiveScopedProjectKeys =
+    projectScope === "follow-sidebar" ? resolved.scopedProjectKeys : null;
+  const activeProjectScopeLabel =
+    resolved.projectNames.length === 1
+      ? resolved.projectNames[0]!
+      : resolved.projectNames.length > 1
+        ? gt`${plural(
+            { count: resolved.projectNames.length },
+            {
+              one: part`${{ count: resolved.projectNames.length }} project`,
+              other: part`${{ count: resolved.projectNames.length }} projects`,
+            },
+          )}`
+        : null;
+
+  return {
+    projectScope,
+    hasSidebarProjectFilter,
+    effectiveScopedProjectKeys,
+    activeProjectScopeLabel,
+  };
+}
+
+function CatchUpQueueSurface({ placement }: { placement: CatchUpSurfacePlacement }) {
   const gt = useGT();
   const navigate = useNavigate();
   const {
@@ -366,18 +425,28 @@ function CatchUpSheetContent() {
     environmentId,
     showDismissed,
     dismissedByThreadKey,
+    dockPlacement,
     closeCatchUp,
     setMode,
     setTimeWindow,
     setEnvironmentId,
     setShowDismissed,
+    setProjectScope,
+    toggleDockPlacement,
     dismissThread,
     undismissThread,
     clearDismissed,
   } = useCatchUpStore();
 
+  const {
+    projectScope,
+    hasSidebarProjectFilter,
+    effectiveScopedProjectKeys,
+    activeProjectScopeLabel,
+  } = useCatchUpProjectScope();
+
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
-  const pendingApprovalCount = useAtomValue(pendingApprovalThreadCountAtom);
+  const allThreads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const projects = useAtomValue(environmentProjects.projectsAtom);
   const environmentIdentities = useAtomValue(environmentSummaries.identitiesAtom);
   const localVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);
@@ -399,6 +468,12 @@ function CatchUpSheetContent() {
     environmentIdentities.map((identity) => [identity.environmentId, identity.label] as const),
   );
 
+  const scopedPendingApprovalCount = selectThreadsWithPendingApprovals(allThreads).filter(
+    (thread) =>
+      effectiveScopedProjectKeys === null ||
+      effectiveScopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`),
+  ).length;
+
   const queue = deriveCatchUpQueue({
     threads,
     nowMs,
@@ -408,12 +483,14 @@ function CatchUpSheetContent() {
     showDismissed,
     localVisitedAtByKey,
     dismissedByThreadKey,
+    scopedProjectKeys: effectiveScopedProjectKeys,
     resolveProjectName: (thread) =>
       projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title ?? null,
     resolveEnvironmentName: (envId) => environmentNameById.get(envId) ?? null,
   });
 
   const isApprovalsMode = mode === "approvals";
+  const isCompact = placement === "left";
   const activeSelectedIndex = (() => {
     if (queue.items.length === 0) return -1;
     if (selectedKey === null) return 0;
@@ -423,7 +500,9 @@ function CatchUpSheetContent() {
   const selectedItem = activeSelectedIndex >= 0 ? (queue.items[activeSelectedIndex] ?? null) : null;
 
   const openThread = (item: CatchUpItem) => {
-    closeCatchUp();
+    if (placement === "sheet") {
+      closeCatchUp();
+    }
     void navigate({
       to: "/$environmentId/$threadId",
       params: {
@@ -484,21 +563,27 @@ function CatchUpSheetContent() {
     }
   };
 
-  const handleTriageKeyDown = useStableCallback((event: KeyboardEvent) => {
-    if (isApprovalsMode || event.metaKey || event.ctrlKey || event.altKey) return;
+  const handleTriageKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     const target = event.target;
     if (
       target instanceof HTMLElement &&
-      (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      target.closest(
+        "input, textarea, select, [contenteditable='true'], button, a, [role='menu'], [role='menuitem'], [role='menuitemradio'], [role='tab']",
+      ) !== null
     ) {
       return;
     }
-    const isInteractiveControlFocused =
-      target instanceof HTMLElement &&
-      target.closest("button, a, [role='menuitem'], [role='menuitemradio'], [role='tab']") !== null;
+    if (event.key === "Escape") {
+      if (event.repeat) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeCatchUp();
+      return;
+    }
+    if (isApprovalsMode) return;
 
     if (event.key === "ArrowDown" || event.key === "j") {
-      if (isInteractiveControlFocused && event.key === "ArrowDown") return;
       if (queue.items.length === 0) return;
       event.preventDefault();
       const nextIndex = Math.min(queue.items.length - 1, activeSelectedIndex + 1);
@@ -510,7 +595,6 @@ function CatchUpSheetContent() {
       return;
     }
     if (event.key === "ArrowUp" || event.key === "k") {
-      if (isInteractiveControlFocused && event.key === "ArrowUp") return;
       if (queue.items.length === 0) return;
       event.preventDefault();
       const prevIndex = Math.max(0, activeSelectedIndex - 1);
@@ -523,11 +607,9 @@ function CatchUpSheetContent() {
     }
     if (!selectedItem) return;
     if (event.key === "Enter") {
-      if (isInteractiveControlFocused) return;
       event.preventDefault();
       openThread(selectedItem);
     } else if (event.key === " ") {
-      if (isInteractiveControlFocused) return;
       event.preventDefault();
       toggleExpand(selectedItem.key);
     } else if (event.key === "m") {
@@ -546,13 +628,7 @@ function CatchUpSheetContent() {
         dismissThread(selectedItem.key, selectedItem.eventAtIso);
       }
     }
-  });
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes window keydown for Catch-Up list triage while the sheet is open
-  useEffect(() => {
-    window.addEventListener("keydown", handleTriageKeyDown);
-    return () => window.removeEventListener("keydown", handleTriageKeyDown);
-  }, [handleTriageKeyDown]);
+  };
 
   const markableUnreadCount = isApprovalsMode
     ? 0
@@ -570,7 +646,7 @@ function CatchUpSheetContent() {
     readonly count: number;
   }> = [
     { value: "unread", label: gt`Unread`, count: queue.unreadCount },
-    { value: "approvals", label: gt`Approvals`, count: pendingApprovalCount },
+    { value: "approvals", label: gt`Approvals`, count: scopedPendingApprovalCount },
     { value: "attention", label: gt`Attention`, count: queue.attentionCount },
     { value: "recent", label: gt`Recent`, count: queue.recentSettledCount },
   ];
@@ -597,11 +673,25 @@ function CatchUpSheetContent() {
       ? gt`All machines`
       : (environmentNameById.get(environmentId) ?? environmentId);
 
-  const headerCount = isApprovalsMode ? pendingApprovalCount : queue.unreadCount;
+  const headerCount = isApprovalsMode ? scopedPendingApprovalCount : queue.unreadCount;
+  const dockToggleLabel = dockPlacement === "right" ? gt`Dock in left sidebar` : gt`Dock on right`;
+  const hasDismissedControls = !isApprovalsMode && (queue.dismissedCount > 0 || showDismissed);
+  const hasHiddenByProjectScope =
+    effectiveScopedProjectKeys !== null && queue.hiddenByProjectScopeCount > 0;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4">
+    <div
+      data-slot="catch-up-surface"
+      tabIndex={-1}
+      onKeyDown={handleTriageKeyDown}
+      className="flex min-h-0 flex-1 flex-col outline-none"
+    >
+      <div
+        className={cn(
+          "flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/70",
+          isCompact ? "px-3" : "px-4",
+        )}
+      >
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium text-foreground">
             {isApprovalsMode ? gt`Approvals` : gt`Catch-Up`}
@@ -619,10 +709,42 @@ function CatchUpSheetContent() {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {markableUnreadCount > 0 ? (
-            <Button size="xs" variant="ghost-muted" onClick={markAllVisibleRead}>
-              <CheckCheckIcon />
-              {gt`Mark all read`}
-            </Button>
+            isCompact ? (
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    aria-label={gt`Mark all read`}
+                    onClick={markAllVisibleRead}
+                  />
+                }
+                label={gt`Mark all read`}
+              >
+                <CheckCheckIcon />
+              </SharedTooltipTrigger>
+            ) : (
+              <Button size="xs" variant="ghost-muted" onClick={markAllVisibleRead}>
+                <CheckCheckIcon />
+                {gt`Mark all read`}
+              </Button>
+            )
+          ) : null}
+          {placement !== "sheet" ? (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  data-testid="catch-up-dock-toggle"
+                  aria-label={dockToggleLabel}
+                  onClick={toggleDockPlacement}
+                />
+              }
+              label={dockToggleLabel}
+            >
+              {dockPlacement === "right" ? <PanelLeftIcon /> : <PanelRightIcon />}
+            </SharedTooltipTrigger>
           ) : null}
           <SharedTooltipTrigger
             render={
@@ -640,7 +762,12 @@ function CatchUpSheetContent() {
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
+      <div
+        className={cn(
+          "flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 py-2",
+          isCompact ? "px-3" : "px-4",
+        )}
+      >
         <ToggleGroup
           variant="segmented"
           value={[mode]}
@@ -666,7 +793,38 @@ function CatchUpSheetContent() {
           ))}
         </ToggleGroup>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-1">
+          {hasSidebarProjectFilter && activeProjectScopeLabel !== null ? (
+            <Menu>
+              <MenuTrigger
+                data-testid="catch-up-project-scope-trigger"
+                aria-label={
+                  projectScope === "follow-sidebar"
+                    ? gt`Project scope: ${{ project: activeProjectScopeLabel }}`
+                    : gt`Project scope: All projects`
+                }
+                render={<Button size="xs" variant="ghost-muted" />}
+              >
+                <FolderIcon aria-hidden className="size-3" />
+                <span className="max-w-24 truncate">
+                  {projectScope === "follow-sidebar" ? activeProjectScopeLabel : gt`All projects`}
+                </span>
+                <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground/70" />
+              </MenuTrigger>
+              <MenuPopup align="end" side="bottom">
+                <MenuRadioGroup
+                  value={projectScope}
+                  onValueChange={(next) => setProjectScope(next as CatchUpProjectScope)}
+                >
+                  <MenuRadioItem value="follow-sidebar">
+                    {gt`Follow sidebar (${{ project: activeProjectScopeLabel }})`}
+                  </MenuRadioItem>
+                  <MenuRadioItem value="all">{gt`All projects`}</MenuRadioItem>
+                </MenuRadioGroup>
+              </MenuPopup>
+            </Menu>
+          ) : null}
+
           {isApprovalsMode ? (
             <Button
               size="xs"
@@ -742,10 +900,14 @@ function CatchUpSheetContent() {
           <ApprovalQueuePanel
             environmentId={environmentId}
             sort={approvalSort}
-            onCloseSheet={closeCatchUp}
+            scopedProjectKeys={effectiveScopedProjectKeys}
+            activeProjectScopeLabel={activeProjectScopeLabel}
+            onShowAllProjects={() => setProjectScope("all")}
+            onNavigate={placement === "sheet" ? closeCatchUp : undefined}
+            compact={isCompact}
           />
         ) : queue.items.length === 0 ? (
-          <div className="px-4 py-10">
+          <div className={cn("py-10", isCompact ? "px-3" : "px-4")}>
             <Empty size="compact">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -753,14 +915,32 @@ function CatchUpSheetContent() {
                 </EmptyMedia>
                 <EmptyTitle>{gt`All caught up`}</EmptyTitle>
                 <EmptyDescription>
-                  {mode === "unread"
-                    ? gt`No unread completions or pending requests in this time window.`
-                    : mode === "attention"
-                      ? gt`No threads are waiting for approval, input, or recovery.`
-                      : gt`No threads finished or settled in this time window.`}
+                  {hasHiddenByProjectScope
+                    ? activeProjectScopeLabel !== null
+                      ? mode === "unread"
+                        ? gt`No unread completions or pending requests in ${{ project: activeProjectScopeLabel }}.`
+                        : mode === "attention"
+                          ? gt`No threads are waiting for approval, input, or recovery in ${{ project: activeProjectScopeLabel }}.`
+                          : gt`No threads finished or settled in ${{ project: activeProjectScopeLabel }}.`
+                      : gt`No matching items in the selected project scope.`
+                    : mode === "unread"
+                      ? gt`No unread completions or pending requests in this time window.`
+                      : mode === "attention"
+                        ? gt`No threads are waiting for approval, input, or recovery.`
+                        : gt`No threads finished or settled in this time window.`}
                 </EmptyDescription>
               </EmptyHeader>
-              {timeWindow !== "all" ? (
+              {hasHiddenByProjectScope ? (
+                <Button size="xs" variant="outline" onClick={() => setProjectScope("all")}>
+                  {gt`${plural(
+                    { count: queue.hiddenByProjectScopeCount },
+                    {
+                      one: part`${{ count: queue.hiddenByProjectScopeCount }} in other projects · Show all`,
+                      other: part`${{ count: queue.hiddenByProjectScopeCount }} in other projects · Show all`,
+                    },
+                  )}`}
+                </Button>
+              ) : timeWindow !== "all" ? (
                 <Button size="xs" variant="outline" onClick={() => setTimeWindow("all")}>
                   {gt`Show all time`}
                 </Button>
@@ -772,96 +952,238 @@ function CatchUpSheetContent() {
             </Empty>
           </div>
         ) : (
-          <div ref={listRef} role="list" className="divide-y divide-border/60">
-            {queue.items.map((item, index) => (
-              <CatchUpQueueRow
-                key={item.key}
-                item={item}
-                index={index}
-                selected={index === activeSelectedIndex}
-                expanded={expandedKeys.has(item.key)}
-                showEnvironmentName={environmentIdentities.length > 1}
-                onSelect={() => setSelectedKey(item.key)}
-                onToggleExpand={() => toggleExpand(item.key)}
-                onOpen={() => openThread(item)}
-                onToggleRead={() => toggleRead(item)}
-                onToggleSettle={() => toggleSettle(item)}
-                onDismiss={() => dismissThread(item.key, item.eventAtIso)}
-                onRestore={() => undismissThread(item.key)}
-                projectCwd={
-                  projectByKey.get(`${item.thread.environmentId}:${item.thread.projectId}`)
-                    ?.workspaceRoot
-                }
-              />
-            ))}
+          <div>
+            <div ref={listRef} role="list" className="divide-y divide-border/60">
+              {queue.items.map((item, index) => (
+                <CatchUpQueueRow
+                  key={item.key}
+                  item={item}
+                  index={index}
+                  selected={index === activeSelectedIndex}
+                  expanded={expandedKeys.has(item.key)}
+                  compact={isCompact}
+                  showEnvironmentName={environmentIdentities.length > 1}
+                  onSelect={() => setSelectedKey(item.key)}
+                  onToggleExpand={() => toggleExpand(item.key)}
+                  onOpen={() => openThread(item)}
+                  onToggleRead={() => toggleRead(item)}
+                  onToggleSettle={() => toggleSettle(item)}
+                  onDismiss={() => dismissThread(item.key, item.eventAtIso)}
+                  onRestore={() => undismissThread(item.key)}
+                  projectCwd={
+                    projectByKey.get(`${item.thread.environmentId}:${item.thread.projectId}`)
+                      ?.workspaceRoot
+                  }
+                />
+              ))}
+            </div>
+            {hasHiddenByProjectScope ? (
+              <div
+                data-testid="catch-up-hidden-scope-bar"
+                className={cn(
+                  "flex items-center justify-between gap-2 border-t border-border/60 bg-muted/20 py-1.5 text-2xs text-muted-foreground",
+                  isCompact ? "px-3" : "px-4",
+                )}
+              >
+                <span>
+                  {gt`${plural(
+                    { count: queue.hiddenByProjectScopeCount },
+                    {
+                      one: part`${{ count: queue.hiddenByProjectScopeCount }} item in other projects`,
+                      other: part`${{ count: queue.hiddenByProjectScopeCount }} items in other projects`,
+                    },
+                  )}`}
+                </span>
+                <Button size="micro" variant="ghost-muted" onClick={() => setProjectScope("all")}>
+                  {gt`Show all`}
+                </Button>
+              </div>
+            ) : null}
           </div>
         )}
       </ScrollArea>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/[0.07] bg-foreground/[0.025] px-4 py-2 text-2xs text-muted-foreground [&_[data-slot=kbd]]:bg-foreground/[0.08] [&_[data-slot=kbd]]:text-foreground [&_[data-slot=kbd]]:ring-0">
-        {isApprovalsMode ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1">
-              <Kbd>{approvalsShortcutLabel}</Kbd>
-              <span>{gt`Approvals`}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Kbd>{shortcutLabel}</Kbd>
-              <span>{gt`Catch-Up`}</span>
-            </span>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1">
-              <Kbd>j</Kbd>
-              <Kbd>k</Kbd>
-              <span>{gt`Navigate`}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Kbd>↵</Kbd>
-              <span>{gt`Open`}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Kbd>e</Kbd>
-              <span>{gt`Settle`}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Kbd>d</Kbd>
-              <span>{gt`Dismiss`}</span>
-            </span>
-          </div>
-        )}
+      {!isCompact || hasDismissedControls ? (
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-2 border-t border-foreground/[0.07] bg-foreground/[0.025] text-2xs text-muted-foreground [&_[data-slot=kbd]]:bg-foreground/[0.08] [&_[data-slot=kbd]]:text-foreground [&_[data-slot=kbd]]:ring-0",
+            isCompact ? "px-3 py-1.5" : "px-4 py-2",
+          )}
+        >
+          {!isCompact ? (
+            isApprovalsMode ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <Kbd>{approvalsShortcutLabel}</Kbd>
+                  <span>{gt`Approvals`}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Kbd>{shortcutLabel}</Kbd>
+                  <span>{gt`Catch-Up`}</span>
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <Kbd>j</Kbd>
+                  <Kbd>k</Kbd>
+                  <span>{gt`Navigate`}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Kbd>↵</Kbd>
+                  <span>{gt`Open`}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Kbd>e</Kbd>
+                  <span>{gt`Settle`}</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Kbd>d</Kbd>
+                  <span>{gt`Dismiss`}</span>
+                </span>
+              </div>
+            )
+          ) : null}
 
-        {!isApprovalsMode && (queue.dismissedCount > 0 || showDismissed) ? (
-          <div className="flex items-center gap-1">
-            <Button
-              size="micro"
-              variant="ghost-muted"
-              onClick={() => setShowDismissed(!showDismissed)}
-            >
-              {showDismissed
-                ? gt`Hide dismissed`
-                : gt`Dismissed (${{ count: queue.dismissedCount }})`}
-            </Button>
-            {showDismissed ? (
-              <Button size="micro" variant="ghost-muted" onClick={clearDismissed}>
-                {gt`Restore all`}
+          {hasDismissedControls ? (
+            <div className="flex items-center gap-1">
+              <Button
+                size="micro"
+                variant="ghost-muted"
+                onClick={() => setShowDismissed(!showDismissed)}
+              >
+                {showDismissed
+                  ? gt`Hide dismissed`
+                  : gt`Dismissed (${{ count: queue.dismissedCount }})`}
               </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+              {showDismissed ? (
+                <Button size="micro" variant="ghost-muted" onClick={clearDismissed}>
+                  {gt`Restore all`}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function CatchUpDockedRightPaneInner() {
+  const gt = useGT();
+  const mode = useCatchUpStore((state) => state.mode);
+  const rightPaneWidth = useCatchUpStore((state) => state.rightPaneWidth);
+  const setRightPaneWidth = useCatchUpStore((state) => state.setRightPaneWidth);
+  const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
+    usePanelAnimationSettings();
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const isResizing = dragWidth !== null;
+  const activeWidth = dragWidth ?? rightPaneWidth;
+
+  const resizeDrag = useResizeDrag<HTMLDivElement>(() => {
+    const startWidth = rightPaneWidth;
+    setDragWidth(startWidth);
+    return {
+      width: startWidth,
+      edge: "left",
+      bounds: {
+        min: CATCH_UP_RIGHT_PANE_MIN_WIDTH,
+        max: CATCH_UP_RIGHT_PANE_MAX_WIDTH,
+      },
+      resize(nextWidth) {
+        setDragWidth(nextWidth);
+        return nextWidth;
+      },
+      finish(finalWidth, moved) {
+        if (moved) {
+          setRightPaneWidth(finalWidth);
+        }
+      },
+      cleanup() {
+        setDragWidth(null);
+      },
+    };
+  });
+  const { ref: handleRef, ...drag } = resizeDrag;
+
+  return (
+    <aside
+      data-slot="catch-up-right-pane"
+      aria-label={mode === "approvals" ? gt`Approvals` : gt`Catch-Up Queue`}
+      className={cn(
+        "relative flex h-full shrink-0 flex-col border-l border-border bg-background wco:pt-(--workspace-topbar-height)",
+        !isResizing && panelAnimationsActive && "transition-[width] ease-out",
+      )}
+      style={{
+        width: `${activeWidth}px`,
+        ...(panelAnimationsActive && !isResizing
+          ? { transitionDuration: `${panelAnimationDurationMs}ms` }
+          : {}),
+      }}
+    >
+      <div
+        ref={handleRef}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={gt`Resize Catch-Up pane`}
+        aria-valuemin={CATCH_UP_RIGHT_PANE_MIN_WIDTH}
+        aria-valuemax={CATCH_UP_RIGHT_PANE_MAX_WIDTH}
+        aria-valuenow={activeWidth}
+        onPointerDown={drag.onPointerDown}
+        onPointerMove={drag.onPointerMove}
+        onPointerUp={drag.onPointerUp}
+        onPointerCancel={drag.onPointerCancel}
+        onLostPointerCapture={drag.onLostPointerCapture}
+        onDoubleClick={() => setRightPaneWidth(CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH)}
+        className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize hover:bg-primary/20"
+      />
+      <CatchUpQueueSurface placement="right" />
+    </aside>
+  );
+}
+
+export function CatchUpDockedRightPane() {
+  const open = useCatchUpStore((state) => state.open);
+  const dockPlacement = useCatchUpStore((state) => state.dockPlacement);
+  const isDesktop = useMediaQuery("md");
+
+  if (!open || dockPlacement !== "right" || !isDesktop) {
+    return null;
+  }
+
+  return <CatchUpDockedRightPaneInner />;
+}
+
+export function CatchUpLeftShelf() {
+  const gt = useGT();
+  const open = useCatchUpStore((state) => state.open);
+  const dockPlacement = useCatchUpStore((state) => state.dockPlacement);
+  const mode = useCatchUpStore((state) => state.mode);
+
+  if (!open || dockPlacement !== "left") {
+    return null;
+  }
+
+  return (
+    <section
+      data-slot="catch-up-left-shelf"
+      aria-label={mode === "approvals" ? gt`Approvals` : gt`Catch-Up Queue`}
+      className="flex max-h-[45dvh] min-h-0 flex-col border-b border-sidebar-border bg-sidebar"
+    >
+      <CatchUpQueueSurface placement="left" />
+    </section>
   );
 }
 
 export function CatchUpSheetHost() {
   const open = useCatchUpStore((state) => state.open);
   const mode = useCatchUpStore((state) => state.mode);
+  const dockPlacement = useCatchUpStore((state) => state.dockPlacement);
   const setOpen = useCatchUpStore((state) => state.setOpen);
   const openCatchUp = useCatchUpStore((state) => state.openCatchUp);
   const closeCatchUp = useCatchUpStore((state) => state.closeCatchUp);
   const toggleCatchUp = useCatchUpStore((state) => state.toggleCatchUp);
+  const isDesktop = useMediaQuery("md");
   const { durationMs: panelAnimationDurationMs } = usePanelAnimationSettings();
   const popupRef = useRef<HTMLDivElement>(null);
 
@@ -899,9 +1221,11 @@ export function CatchUpSheetHost() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [closeCatchUp, mode, open, openCatchUp, toggleCatchUp]);
 
+  const sheetOpen = open && !isDesktop && dockPlacement === "right";
+
   return (
     <Sheet
-      open={open}
+      open={sheetOpen}
       onOpenChange={(nextOpen, eventDetails) => {
         if (!nextOpen && eventDetails.reason === "escape-key" && eventDetails.event.repeat) {
           return eventDetails.cancel();
@@ -921,7 +1245,7 @@ export function CatchUpSheetHost() {
         <SheetHeader className="sr-only">
           <SheetTitle>{mode === "approvals" ? <T>Approvals</T> : <T>Catch-Up Queue</T>}</SheetTitle>
         </SheetHeader>
-        {open ? <CatchUpSheetContent /> : null}
+        {sheetOpen ? <CatchUpQueueSurface placement="sheet" /> : null}
       </SheetPopup>
     </Sheet>
   );

@@ -87,6 +87,8 @@ import {
   PinOffIcon,
   BellIcon,
   Maximize2Icon,
+  PanelLeftIcon,
+  PanelRightIcon,
   PlugIcon,
   ShieldQuestionIcon,
   SquarePenIcon,
@@ -571,6 +573,7 @@ function OpenCommandPaletteDialog(props: {
   const chatTabs = useChatTabStore((state) => state.tabs);
   const activeChatTabId = useChatTabStore((state) => state.activeTabId);
   const closedChatTabs = useChatTabStore((state) => state.closedTabs);
+  const catchUpDockPlacement = useCatchUpStore((state) => state.dockPlacement);
   const projects = useProjects();
   const referenceThreadRef =
     pathname === "/pull-requests"
@@ -2020,6 +2023,39 @@ function OpenCommandPaletteDialog(props: {
     icon: <ShieldQuestionIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       useCatchUpStore.getState().openCatchUp({ mode: "approvals" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:catch-up-toggle-dock",
+    searchTerms: [
+      "catch up",
+      "catch-up",
+      "approval",
+      "approvals",
+      "dock",
+      "sidebar",
+      "left sidebar",
+      "right pane",
+      "placement",
+    ],
+    title:
+      catchUpDockPlacement === "right"
+        ? gt`Dock Catch-Up in left sidebar`
+        : gt`Dock Catch-Up on right`,
+    icon:
+      catchUpDockPlacement === "right" ? (
+        <PanelLeftIcon className={ITEM_ICON_CLASS} />
+      ) : (
+        <PanelRightIcon className={ITEM_ICON_CLASS} />
+      ),
+    run: async () => {
+      const store = useCatchUpStore.getState();
+      store.toggleDockPlacement();
+      if (!store.open) {
+        store.openCatchUp();
+      }
     },
   });
 

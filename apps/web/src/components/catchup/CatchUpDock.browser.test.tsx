@@ -1,0 +1,579 @@
+import { RegistryContext } from "@effect/atom-react";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { ThreadPendingApproval } from "@t3tools/client-runtime/state/thread-requests";
+import {
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@t3tools/contracts";
+import { Atom, AtomRegistry } from "effect/reactivity";
+import { page, userEvent } from "vite-plus/test/browser";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+import "~/index.css";
+
+import { act, render } from "../../../test/render";
+import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import { useUiStateStore } from "../../uiStateStore";
+import type { RawThreadApproval } from "./approvalQueue.logic";
+import { useCatchUpStore } from "./catchUpStore";
+
+const ENV_MAC = EnvironmentId.make("env-mac");
+const PROJ_ALPHA = ProjectId.make("proj-alpha");
+const PROJ_BETA = ProjectId.make("proj-beta");
+const ALPHA_GROUP_KEY = "group:proj-alpha";
+const BETA_GROUP_KEY = "group:proj-beta";
+
+const mockState = vi.hoisted(() => ({
+  threadsAtom: null as unknown as Atom.Writable<ReadonlyArray<EnvironmentThreadShell>>,
+  projectsAtom: null as unknown as Atom.Writable<ReadonlyArray<EnvironmentProject>>,
+  projectConfigsReadyAtom: null as unknown as Atom.Writable<boolean>,
+  identitiesAtom: null as unknown as Atom.Writable<
+    ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>
+  >,
+  rawApprovalsAtom: null as unknown as Atom.Writable<ReadonlyArray<RawThreadApproval>>,
+  keybindingsAtom: null as unknown as Atom.Atom<unknown>,
+  projectGroups: [] as ReadonlyArray<SidebarProjectSnapshot>,
+  settleThread: vi.fn(async () => undefined),
+  unsettleThread: vi.fn(async () => undefined),
+  markThreadUnread: vi.fn(),
+  acknowledgeThreadWoke: vi.fn(),
+}));
+
+vi.mock(import("../ChatMarkdown"), () => ({
+  default: (({ text }: { readonly text: string }) => <div>{text}</div>) as never,
+}));
+
+vi.mock(import("../Sidebar"), async () => {
+  const { CatchUpLeftShelf } = await import("./CatchUpSheet");
+  return {
+    default: () => <CatchUpLeftShelf />,
+  } as never;
+});
+
+vi.mock(import("../../state/threads"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    environmentThreadShells: {
+      ...actual.environmentThreadShells,
+      get navigationThreadShellsAtom() {
+        return mockState.threadsAtom;
+      },
+      get threadShellsAtom() {
+        return mockState.threadsAtom;
+      },
+    } as never,
+    threadEnvironment: {
+      ...actual.threadEnvironment,
+      respondToApproval: {} as never,
+    } as never,
+  };
+});
+
+vi.mock(import("../../state/projects"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    environmentProjects: {
+      ...actual.environmentProjects,
+      get projectsAtom() {
+        return mockState.projectsAtom;
+      },
+      get projectConfigsReadyAtom() {
+        return mockState.projectConfigsReadyAtom;
+      },
+    } as never,
+  };
+});
+
+vi.mock(import("../../state/entities"), async (original) => ({
+  ...(await original()),
+  useAllEnvironmentProjectSnapshotsReady: () => true,
+}));
+
+vi.mock(import("../../state/presentation"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    environmentSummaries: {
+      ...actual.environmentSummaries,
+      get identitiesAtom() {
+        return mockState.identitiesAtom;
+      },
+    } as never,
+  };
+});
+
+vi.mock(import("../../state/server"), async (original) => {
+  const actual = await original();
+  const { Atom: ReactivityAtom } = await import("effect/reactivity");
+  const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
+  mockState.keybindingsAtom = ReactivityAtom.make(compileResolvedKeybindingsConfig([]));
+  return {
+    ...actual,
+    primaryServerKeybindingsAtom: mockState.keybindingsAtom,
+  } as never;
+});
+
+vi.mock(import("../../state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => true,
+}));
+
+vi.mock(import("../../state/use-atom-command"), () => ({
+  useAtomCommand: (() =>
+    vi.fn(async () => ({ _tag: "Success" as const, value: undefined }))) as never,
+}));
+
+vi.mock(import("../../hooks/useSidebarProjectGroups"), () => ({
+  useSidebarProjectGroups: () => [...mockState.projectGroups],
+}));
+
+vi.mock(import("../../hooks/useThreadActions"), () => ({
+  useAcknowledgeThreadWoke: () => mockState.acknowledgeThreadWoke,
+  useThreadActions: (() => ({
+    markThreadUnread: mockState.markThreadUnread,
+    settleThread: mockState.settleThread,
+    unsettleThread: mockState.unsettleThread,
+  })) as never,
+}));
+
+vi.mock(import("../../hooks/useNowMinute"), () => ({
+  useNowMinute: () => "2026-12-08T12:00:00.000Z",
+}));
+
+vi.mock(import("./catchUpRecaps"), () => ({
+  useCatchUpRecap: () => ({ status: "idle" as const, recap: null }),
+}));
+
+vi.mock(import("./approvalQueueAtoms"), async () => {
+  const { Atom: ReactivityAtom } = await import("effect/reactivity");
+  mockState.rawApprovalsAtom = ReactivityAtom.make<ReadonlyArray<RawThreadApproval>>([]).pipe(
+    ReactivityAtom.keepAlive,
+  );
+  return {
+    allPendingApprovalsAtom: mockState.rawApprovalsAtom,
+  };
+});
+
+import { AppSidebarLayout } from "../AppSidebarLayout";
+import { CatchUpSheetHost } from "./CatchUpSheet";
+
+function makeProject(id: ProjectId, title: string): EnvironmentProject {
+  return {
+    environmentId: ENV_MAC,
+    id,
+    title,
+    workspaceRoot: `/workspace/${id}`,
+    createdAt: "2026-12-08T10:00:00.000Z",
+    updatedAt: "2026-12-08T10:00:00.000Z",
+    archivedAt: null,
+  } as unknown as EnvironmentProject;
+}
+
+function makeProjectGroup(projectKey: string, project: EnvironmentProject): SidebarProjectSnapshot {
+  return {
+    projectKey,
+    displayName: project.title,
+    archived: false,
+    memberProjectRefs: [{ environmentId: project.environmentId, projectId: project.id }],
+    memberProjects: [project],
+  } as unknown as SidebarProjectSnapshot;
+}
+
+function makeThread(
+  overrides: Omit<Partial<EnvironmentThreadShell>, "id"> & {
+    readonly id: string;
+    readonly projectId: ProjectId;
+    readonly title: string;
+  },
+): EnvironmentThreadShell {
+  return {
+    environmentId: ENV_MAC,
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    modelSelection: { provider: "codex", model: "gpt-6.2-sol" },
+    runtimeMode: "auto",
+    interactionMode: "default",
+    branch: "main",
+    worktreePath: null,
+    lineage: { parentThreadId: null, kind: "root" },
+    forkedFrom: null,
+    linkOrigin: null,
+    delegatedFrom: null,
+    handoff: null,
+    workflowRun: null,
+    activeProviderThreadId: null,
+    latestRun: {
+      runId: RunId.make(`run-${overrides.id}`),
+      status: "completed",
+      requestedAt: "2026-12-08T11:45:00.000Z",
+      startedAt: "2026-12-08T11:45:05.000Z",
+      completedAt: "2026-12-08T11:50:00.000Z",
+      assistantMessageId: MessageId.make(`msg-${overrides.id}`),
+    },
+    runtime: null,
+    latestUserMessageAt: "2026-12-08T11:45:00.000Z",
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    hasActionableProposedPlan: false,
+    pendingBackgroundTasks: [],
+    providerInstanceHistory: [],
+    goal: null,
+    itemCount: 4,
+    visibleItemCount: 4,
+    createdAt: "2026-12-08T11:00:00.000Z",
+    updatedAt: "2026-12-08T11:50:00.000Z",
+    archivedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    unsettledAt: null,
+    snoozedUntil: null,
+    snoozedAt: null,
+    pinnedAt: null,
+    pinOrderKey: null,
+    activeOrderKey: null,
+    pullRequests: [],
+    linkedPullRequest: null,
+    branchPullRequest: null,
+    lastVisitedAt: "2026-12-08T11:40:00.000Z",
+    deletedAt: null,
+    source: {} as EnvironmentThreadShell["source"],
+    ...overrides,
+    id: ThreadId.make(overrides.id),
+  } as unknown as EnvironmentThreadShell;
+}
+
+function makeApproval(requestId: string, detail: string): ThreadPendingApproval {
+  return {
+    requestId: RuntimeRequestId.make(requestId),
+    requestKind: "command",
+    createdAt: "2026-12-08T11:55:00.000Z",
+    detail,
+    responseCapability: "live",
+  };
+}
+
+function setupFixture() {
+  const stack = new DisposableStack();
+  window.localStorage.clear();
+
+  const alphaProject = makeProject(PROJ_ALPHA, "Alpha");
+  const betaProject = makeProject(PROJ_BETA, "Beta");
+
+  const alphaUnread = makeThread({
+    id: "thread-alpha-1",
+    projectId: PROJ_ALPHA,
+    title: "Alpha Unread Thread",
+    updatedAt: "2026-12-08T11:56:00.000Z",
+    latestRun: {
+      runId: RunId.make("run-alpha-1"),
+      status: "completed",
+      requestedAt: "2026-12-08T11:50:00.000Z",
+      startedAt: "2026-12-08T11:50:05.000Z",
+      completedAt: "2026-12-08T11:56:00.000Z",
+      assistantMessageId: MessageId.make("msg-alpha-1"),
+    },
+  });
+  const alphaSecond = makeThread({
+    id: "thread-alpha-2",
+    projectId: PROJ_ALPHA,
+    title: "Alpha Second Thread",
+    updatedAt: "2026-12-08T11:54:00.000Z",
+    latestRun: {
+      runId: RunId.make("run-alpha-2"),
+      status: "completed",
+      requestedAt: "2026-12-08T11:48:00.000Z",
+      startedAt: "2026-12-08T11:48:05.000Z",
+      completedAt: "2026-12-08T11:54:00.000Z",
+      assistantMessageId: MessageId.make("msg-alpha-2"),
+    },
+  });
+  const betaUnread = makeThread({
+    id: "thread-beta-1",
+    projectId: PROJ_BETA,
+    title: "Beta Unread Thread",
+    updatedAt: "2026-12-08T11:55:00.000Z",
+    latestRun: {
+      runId: RunId.make("run-beta-1"),
+      status: "completed",
+      requestedAt: "2026-12-08T11:49:00.000Z",
+      startedAt: "2026-12-08T11:49:05.000Z",
+      completedAt: "2026-12-08T11:55:00.000Z",
+      assistantMessageId: MessageId.make("msg-beta-1"),
+    },
+  });
+  const alphaApprovalThread = makeThread({
+    id: "thread-alpha-approval",
+    projectId: PROJ_ALPHA,
+    title: "Alpha Approval Thread",
+    hasPendingApprovals: true,
+    updatedAt: "2026-12-08T11:58:00.000Z",
+  });
+  const betaApprovalThread = makeThread({
+    id: "thread-beta-approval",
+    projectId: PROJ_BETA,
+    title: "Beta Approval Thread",
+    hasPendingApprovals: true,
+    updatedAt: "2026-12-08T11:57:00.000Z",
+  });
+
+  const registry = AtomRegistry.make();
+  mockState.threadsAtom = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([
+    alphaUnread,
+    alphaSecond,
+    betaUnread,
+    alphaApprovalThread,
+    betaApprovalThread,
+  ]);
+  mockState.projectsAtom = Atom.make<ReadonlyArray<EnvironmentProject>>([
+    alphaProject,
+    betaProject,
+  ]);
+  mockState.projectConfigsReadyAtom = Atom.make(true);
+  mockState.identitiesAtom = Atom.make<
+    ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>
+  >([{ environmentId: ENV_MAC, label: "MacBook" }]);
+  registry.set(mockState.rawApprovalsAtom, [
+    {
+      thread: alphaApprovalThread,
+      approval: makeApproval("req-alpha", "pnpm test alpha"),
+    },
+    {
+      thread: betaApprovalThread,
+      approval: makeApproval("req-beta", "pnpm test beta"),
+    },
+  ]);
+  mockState.projectGroups = [
+    makeProjectGroup(ALPHA_GROUP_KEY, alphaProject),
+    makeProjectGroup(BETA_GROUP_KEY, betaProject),
+  ];
+  mockState.settleThread.mockClear();
+  mockState.unsettleThread.mockClear();
+  mockState.markThreadUnread.mockClear();
+  mockState.acknowledgeThreadWoke.mockClear();
+
+  useCatchUpStore.setState({
+    open: false,
+    mode: "unread",
+    timeWindow: "all",
+    environmentId: "all",
+    showDismissed: false,
+    dismissedByThreadKey: {},
+    dockPlacement: "right",
+    rightPaneWidth: 380,
+    projectScope: "follow-sidebar",
+  });
+  useUiStateStore.setState({
+    sidebarProjectScopeKeys: [],
+    threadLastVisitedAtById: {},
+  });
+
+  stack.defer(() => {
+    useCatchUpStore.setState({
+      open: false,
+      mode: "unread",
+      timeWindow: "all",
+      environmentId: "all",
+      showDismissed: false,
+      dismissedByThreadKey: {},
+      dockPlacement: "right",
+      rightPaneWidth: 380,
+      projectScope: "follow-sidebar",
+    });
+    useUiStateStore.setState({
+      sidebarProjectScopeKeys: [],
+      threadLastVisitedAtById: {},
+    });
+    window.localStorage.clear();
+  });
+
+  return {
+    stack,
+    registry,
+  };
+}
+
+describe("Catch-Up dockable & project-scoped UI", () => {
+  it("renders a non-blocking docked right pane with container-scoped triage and stays open on navigation", async () => {
+    await page.viewport(1280, 800);
+    using fixture = (() => {
+      const result = setupFixture();
+      return {
+        registry: result.registry,
+        [Symbol.dispose]: () => result.stack.dispose(),
+      };
+    })();
+
+    await using screen = await render(
+      <RegistryContext.Provider value={fixture.registry}>
+        <AppSidebarLayout>
+          <main className="flex min-w-0 flex-1 flex-col p-4">
+            <textarea aria-label="Chat composer" />
+          </main>
+        </AppSidebarLayout>
+        <CatchUpSheetHost />
+      </RegistryContext.Provider>,
+    );
+
+    await act(() => {
+      useCatchUpStore.getState().openCatchUp();
+    });
+
+    await vi.waitFor(() => {
+      expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    const initialRowCount = screen.container.querySelectorAll('[data-slot="catch-up-row"]').length;
+    expect(initialRowCount).toBe(5);
+
+    const composer = screen.getByRole("textbox", { name: "Chat composer" });
+    await userEvent.click(composer);
+    await userEvent.type(composer, "jked ");
+
+    await expect.element(composer).toHaveValue("jked ");
+    expect(useCatchUpStore.getState().dismissedByThreadKey).toEqual({});
+    expect(mockState.settleThread).not.toHaveBeenCalled();
+    expect(screen.container.querySelectorAll('[data-slot="catch-up-row"]').length).toBe(
+      initialRowCount,
+    );
+
+    const surface = screen.container.querySelector<HTMLElement>('[data-slot="catch-up-surface"]')!;
+    surface.focus();
+    await userEvent.keyboard("d");
+
+    await vi.waitFor(() => {
+      expect(Object.keys(useCatchUpStore.getState().dismissedByThreadKey)).toHaveLength(1);
+      expect(screen.container.querySelectorAll('[data-slot="catch-up-row"]').length).toBe(
+        initialRowCount - 1,
+      );
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Alpha Unread Thread" }));
+
+    await vi.waitFor(() => {
+      expect(screen.router?.state.location.pathname).toBe("/env-mac/thread-alpha-1");
+    });
+    expect(useCatchUpStore.getState().open).toBe(true);
+    expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
+  });
+
+  it("toggles dock placement between the right pane and the left sidebar shelf while preserving mode", async () => {
+    await page.viewport(1280, 800);
+    using fixture = (() => {
+      const result = setupFixture();
+      return {
+        registry: result.registry,
+        [Symbol.dispose]: () => result.stack.dispose(),
+      };
+    })();
+
+    await using screen = await render(
+      <RegistryContext.Provider value={fixture.registry}>
+        <AppSidebarLayout>
+          <main className="flex min-w-0 flex-1 flex-col p-4" />
+        </AppSidebarLayout>
+        <CatchUpSheetHost />
+      </RegistryContext.Provider>,
+    );
+
+    await act(() => {
+      useCatchUpStore.getState().openCatchUp({ mode: "approvals" });
+    });
+
+    await vi.waitFor(() => {
+      expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
+      expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).toBeNull();
+    });
+
+    await userEvent.click(screen.getByTestId("catch-up-dock-toggle"));
+
+    await vi.waitFor(() => {
+      expect(useCatchUpStore.getState().dockPlacement).toBe("left");
+      expect(useCatchUpStore.getState().mode).toBe("approvals");
+      expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).toBeNull();
+      expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).not.toBeNull();
+    });
+
+    await userEvent.click(screen.getByTestId("catch-up-dock-toggle"));
+
+    await vi.waitFor(() => {
+      expect(useCatchUpStore.getState().dockPlacement).toBe("right");
+      expect(useCatchUpStore.getState().mode).toBe("approvals");
+      expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
+      expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).toBeNull();
+    });
+  });
+
+  it("scopes both Unread and Approvals queues to the active sidebar project and allows showing all projects", async () => {
+    await page.viewport(1280, 800);
+    using fixture = (() => {
+      const result = setupFixture();
+      return {
+        registry: result.registry,
+        [Symbol.dispose]: () => result.stack.dispose(),
+      };
+    })();
+
+    useUiStateStore.setState({ sidebarProjectScopeKeys: [ALPHA_GROUP_KEY] });
+
+    await using screen = await render(
+      <RegistryContext.Provider value={fixture.registry}>
+        <AppSidebarLayout>
+          <main className="flex min-w-0 flex-1 flex-col p-4" />
+        </AppSidebarLayout>
+        <CatchUpSheetHost />
+      </RegistryContext.Provider>,
+    );
+
+    await act(() => {
+      useCatchUpStore.getState().openCatchUp({ mode: "unread" });
+    });
+
+    await expect.element(screen.getByRole("button", { name: "Alpha Unread Thread" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Beta Unread Thread" }))
+      .not.toBeInTheDocument();
+    await expect.element(screen.getByTestId("catch-up-hidden-scope-bar")).toBeVisible();
+    await expect
+      .element(screen.getByTestId("catch-up-project-scope-trigger"))
+      .toHaveTextContent("Alpha");
+
+    await act(() => {
+      useCatchUpStore.getState().setMode("approvals");
+    });
+
+    await expect
+      .element(screen.getByRole("button", { name: "Alpha Approval Thread" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Beta Approval Thread" }))
+      .not.toBeInTheDocument();
+    await expect.element(screen.getByTestId("approval-queue-hidden-scope-bar")).toBeVisible();
+
+    await userEvent.click(
+      screen.getByTestId("approval-queue-hidden-scope-bar").getByRole("button", {
+        name: "Show all",
+      }),
+    );
+
+    await expect
+      .element(screen.getByRole("button", { name: "Beta Approval Thread" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByTestId("approval-queue-hidden-scope-bar"))
+      .not.toBeInTheDocument();
+    expect(useCatchUpStore.getState().projectScope).toBe("all");
+
+    await act(() => {
+      useCatchUpStore.getState().setMode("unread");
+    });
+    await expect.element(screen.getByRole("button", { name: "Beta Unread Thread" })).toBeVisible();
+  });
+});

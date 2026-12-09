@@ -16,7 +16,7 @@ import {
   type RuntimeRequestId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages, type Msg } from "gt-react";
 import {
   BotIcon,
   ExternalLinkIcon,
@@ -43,6 +43,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { cn } from "~/lib/utils";
 import { environmentSummaries } from "~/state/presentation";
 import { environmentProjects } from "~/state/projects";
 import { useEnvironmentScope } from "~/state/session";
@@ -83,11 +84,13 @@ const APPROVAL_DETAIL_LABELS: Record<
 
 function ApprovalQueueRow({
   entry,
+  compact,
   showEnvironmentName,
   onOpenThread,
   onOpenParent,
 }: {
   entry: ApprovalQueueEntry;
+  compact: boolean;
   showEnvironmentName: boolean;
   onOpenThread: () => void;
   onOpenParent: (() => void) | null;
@@ -145,7 +148,10 @@ function ApprovalQueueRow({
     <section
       data-slot="approval-queue-row"
       aria-label={gt`Approval from ${{ title: entry.thread.title }}`}
-      className="border-l-2 border-l-warning px-4 py-3.5 transition-colors hover:bg-accent/25"
+      className={cn(
+        "border-l-2 border-l-warning transition-colors hover:bg-accent/25",
+        compact ? "px-3 py-2.5" : "px-4 py-3.5",
+      )}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-1.5">
@@ -331,11 +337,19 @@ function ApprovalQueueRow({
 export function ApprovalQueuePanel({
   environmentId,
   sort,
-  onCloseSheet,
+  scopedProjectKeys,
+  activeProjectScopeLabel,
+  onShowAllProjects,
+  onNavigate,
+  compact = false,
 }: {
   environmentId: EnvironmentId | "all";
   sort: ApprovalQueueSort;
-  onCloseSheet: () => void;
+  scopedProjectKeys: ReadonlySet<string> | null;
+  activeProjectScopeLabel: string | null;
+  onShowAllProjects: () => void;
+  onNavigate?: (() => void) | undefined;
+  compact?: boolean | undefined;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -357,13 +371,14 @@ export function ApprovalQueuePanel({
     allThreads,
     environmentId,
     sort,
+    scopedProjectKeys,
     resolveProjectName: (thread) =>
       projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title ?? null,
     resolveEnvironmentName: (envId) => environmentNameById.get(envId) ?? null,
   });
 
   const navigateToThread = (envId: EnvironmentId, threadId: string) => {
-    onCloseSheet();
+    onNavigate?.();
     void navigate({
       to: "/$environmentId/$threadId",
       params: { environmentId: envId, threadId },
@@ -372,7 +387,7 @@ export function ApprovalQueuePanel({
 
   if (queue.entries.length === 0) {
     return (
-      <div className="px-4 py-10">
+      <div className={cn("py-10", compact ? "px-3" : "px-4")}>
         <Empty size="compact">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -380,35 +395,75 @@ export function ApprovalQueuePanel({
             </EmptyMedia>
             <EmptyTitle>{gt`No pending approvals`}</EmptyTitle>
             <EmptyDescription>
-              {gt`All agents and delegated subagents across your connected machines are clear to run.`}
+              {queue.hiddenByProjectScopeCount > 0
+                ? activeProjectScopeLabel
+                  ? gt`No pending approvals in ${{ project: activeProjectScopeLabel }}.`
+                  : gt`No pending approvals in the selected project scope.`
+                : gt`All agents and delegated subagents across your connected machines are clear to run.`}
             </EmptyDescription>
           </EmptyHeader>
+          {queue.hiddenByProjectScopeCount > 0 ? (
+            <Button size="xs" variant="outline" onClick={onShowAllProjects}>
+              {gt`${plural(
+                { count: queue.hiddenByProjectScopeCount },
+                {
+                  one: part`${{ count: queue.hiddenByProjectScopeCount }} in other projects · Show all`,
+                  other: part`${{ count: queue.hiddenByProjectScopeCount }} in other projects · Show all`,
+                },
+              )}`}
+            </Button>
+          ) : null}
         </Empty>
       </div>
     );
   }
 
   return (
-    <div role="list" className="divide-y divide-border/60">
-      {queue.entries.map((entry) => (
-        <ApprovalQueueRow
-          key={entry.id}
-          entry={entry}
-          showEnvironmentName={environmentIdentities.length > 1}
-          onOpenThread={() =>
-            navigateToThread(entry.threadRef.environmentId, entry.threadRef.threadId)
-          }
-          onOpenParent={
-            entry.parentThreadRef
-              ? () =>
-                  navigateToThread(
-                    entry.parentThreadRef!.environmentId,
-                    entry.parentThreadRef!.threadId,
-                  )
-              : null
-          }
-        />
-      ))}
+    <div>
+      <div role="list" className="divide-y divide-border/60">
+        {queue.entries.map((entry) => (
+          <ApprovalQueueRow
+            key={entry.id}
+            entry={entry}
+            compact={compact}
+            showEnvironmentName={environmentIdentities.length > 1}
+            onOpenThread={() =>
+              navigateToThread(entry.threadRef.environmentId, entry.threadRef.threadId)
+            }
+            onOpenParent={
+              entry.parentThreadRef
+                ? () =>
+                    navigateToThread(
+                      entry.parentThreadRef!.environmentId,
+                      entry.parentThreadRef!.threadId,
+                    )
+                : null
+            }
+          />
+        ))}
+      </div>
+      {queue.hiddenByProjectScopeCount > 0 ? (
+        <div
+          data-testid="approval-queue-hidden-scope-bar"
+          className={cn(
+            "flex items-center justify-between gap-2 border-t border-border/60 bg-muted/20 py-1.5 text-2xs text-muted-foreground",
+            compact ? "px-3" : "px-4",
+          )}
+        >
+          <span>
+            {gt`${plural(
+              { count: queue.hiddenByProjectScopeCount },
+              {
+                one: part`${{ count: queue.hiddenByProjectScopeCount }} approval in other projects`,
+                other: part`${{ count: queue.hiddenByProjectScopeCount }} approvals in other projects`,
+              },
+            )}`}
+          </span>
+          <Button size="micro" variant="ghost-muted" onClick={onShowAllProjects}>
+            {gt`Show all`}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
