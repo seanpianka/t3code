@@ -27,7 +27,7 @@ export type CatchUpKind =
   | "settled"
   | "completed";
 
-export type CatchUpMode = "unread" | "approvals" | "recent" | "attention";
+export type CatchUpMode = "unread" | "approvals" | "recent";
 
 export type CatchUpWindow = "15m" | "1h" | "4h" | "today" | "all";
 
@@ -57,7 +57,6 @@ export interface CatchUpEnvironmentOption {
 export interface CatchUpQueueResult {
   readonly items: ReadonlyArray<CatchUpItem>;
   readonly unreadCount: number;
-  readonly attentionCount: number;
   readonly recentSettledCount: number;
   readonly dismissedCount: number;
   readonly hiddenByProjectScopeCount: number;
@@ -141,6 +140,13 @@ function parseIsoMs(iso: string | null | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+// `minuteTick` emits UTC `YYYY-MM-DDTHH:mm` without a `Z`; JS parses zoneless date-times as local time.
+export function parseMinuteTickMs(minuteIso: string): number {
+  const normalized = /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(minuteIso) ? minuteIso : `${minuteIso}Z`;
+  const parsed = Date.parse(normalized);
+  return Number.isFinite(parsed) ? parsed : Date.now();
+}
+
 function resolveCatchUpWindowCutoffMs(window: CatchUpWindow, nowMs: number): number | null {
   if (window === "all") return null;
   if (window === "today") {
@@ -178,8 +184,18 @@ function classifyThread(
   const settledAtMs = parseIsoMs(thread.settledAt);
   const updatedAtMs = parseIsoMs(thread.updatedAt) ?? 0;
 
+  const runTimestampCandidates = [
+    thread.latestRun?.startedAt,
+    thread.latestRun?.requestedAt,
+    thread.runtime?.activityStartedAt,
+    thread.latestUserMessageAt,
+    thread.runtime?.updatedAt,
+    thread.updatedAt,
+    completedAtIso,
+  ];
+
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
-    const candidates = [thread.runtime?.updatedAt, thread.updatedAt, completedAtIso].filter(
+    const candidates = runTimestampCandidates.filter(
       (value): value is string => typeof value === "string" && parseIsoMs(value) !== null,
     );
     const eventAtIso =
@@ -196,12 +212,9 @@ function classifyThread(
   }
 
   if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
-    const candidates = [
-      thread.pendingUserInputAt,
-      thread.runtime?.updatedAt,
-      thread.updatedAt,
-      completedAtIso,
-    ].filter((value): value is string => typeof value === "string" && parseIsoMs(value) !== null);
+    const candidates = [thread.pendingUserInputAt, ...runTimestampCandidates].filter(
+      (value): value is string => typeof value === "string" && parseIsoMs(value) !== null,
+    );
     const eventAtIso =
       candidates.toSorted((left, right) => (parseIsoMs(right) ?? 0) - (parseIsoMs(left) ?? 0))[0] ??
       thread.updatedAt;
@@ -216,14 +229,19 @@ function classifyThread(
   }
 
   if ((thread.pendingGuestMessageCount ?? 0) > 0) {
-    const eventAtIso = thread.updatedAt;
+    const candidates = runTimestampCandidates.filter(
+      (value): value is string => typeof value === "string" && parseIsoMs(value) !== null,
+    );
+    const eventAtIso =
+      candidates.toSorted((left, right) => (parseIsoMs(right) ?? 0) - (parseIsoMs(left) ?? 0))[0] ??
+      thread.updatedAt;
     return {
       kind: "request",
       needsAttention: true,
       isUnread: true,
       isSettled,
       eventAtIso,
-      eventAtMs: updatedAtMs,
+      eventAtMs: parseIsoMs(eventAtIso) ?? updatedAtMs,
     };
   }
 
@@ -346,19 +364,18 @@ function matchesCatchUpMode(
   mode: CatchUpMode,
   item: { readonly needsAttention: boolean; readonly isUnread: boolean },
 ): boolean {
-  if (mode === "attention") return item.needsAttention;
   if (mode === "unread") return item.isUnread || item.needsAttention;
   return true;
 }
 
 export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueueResult {
   const nowIso = new Date(input.nowMs).toISOString();
-  const cutoffMs = resolveCatchUpWindowCutoffMs(input.timeWindow, input.nowMs);
+  const cutoffMs =
+    input.mode === "recent" ? resolveCatchUpWindowCutoffMs(input.timeWindow, input.nowMs) : null;
   const activeProjectScope =
     input.scopedProjectKeys && input.scopedProjectKeys.size > 0 ? input.scopedProjectKeys : null;
   const candidates: CatchUpItem[] = [];
   let unreadCount = 0;
-  let attentionCount = 0;
   let recentSettledCount = 0;
   let hiddenByProjectScopeCount = 0;
 
@@ -394,9 +411,6 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
 
     if (!isDismissed && (classified.isUnread || classified.needsAttention)) {
       unreadCount += 1;
-    }
-    if (!isDismissed && classified.needsAttention) {
-      attentionCount += 1;
     }
     if (
       classified.isSettled &&
@@ -479,7 +493,6 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
   return {
     items: filtered,
     unreadCount,
-    attentionCount,
     recentSettledCount,
     dismissedCount,
     hiddenByProjectScopeCount,

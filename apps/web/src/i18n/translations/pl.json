@@ -10440,7 +10440,6 @@
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
   "688fefe633059e3b": "Approvals",
-  "7b79d961477d4e6b": "Attention",
   "ac29b0467dc525e8": "Recent",
   "f0a09cc6e2ab64f8": "15m",
   "d87aed5a50460067": "1h",
@@ -10505,11 +10504,6 @@
     ["project"],
     "."
   ],
-  "3f1e5af4dae466b9": [
-    "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
-    ["project"],
-    "."
-  ],
   "3af0242910b7aef1": ["Żaden wątek nie został ukończony ani zamknięty w ", ["project"], "."],
   "4375d705abf54a7c": [
     [
@@ -10533,34 +10527,6 @@
         ],
         "other": [
           "Brak nieprzeczytanych ukończeń lub oczekujących żądań w ",
-          ["count"],
-          " wybranych projektach."
-        ]
-      }
-    ]
-  ],
-  "f368c8f673c0f7c2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
-          ["count"],
-          " wybranym projekcie."
-        ],
-        "few": [
-          "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
-          ["count"],
-          " wybranych projektach."
-        ],
-        "many": [
-          "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
-          ["count"],
-          " wybranych projektach."
-        ],
-        "other": [
-          "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
           ["count"],
           " wybranych projektach."
         ]
@@ -10596,8 +10562,7 @@
     ]
   ],
   "36312733c3be79ed": "Brak pasujących elementów w wybranym zakresie projektów.",
-  "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
-  "5eb4d07b02e096b4": "No threads are waiting for approval, input, or recovery.",
+  "8581823cde47e5b8": "No unread completions or pending requests.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",

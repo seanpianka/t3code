@@ -67,6 +67,7 @@ import { selectThreadsWithPendingApprovals, type ApprovalQueueSort } from "./app
 import {
   deriveCatchUpQueue,
   formatDurationCompact,
+  parseMinuteTickMs,
   resolveCatchUpSidebarProjectScope,
   type CatchUpItem,
   type CatchUpKind,
@@ -446,8 +447,7 @@ function CatchUpQueueSurface({
   const acknowledgeThreadVisited = useAcknowledgeThreadWoke();
   const { markThreadUnread, settleThread, unsettleThread } = useThreadActions();
   const nowMinute = useNowMinute();
-  const parsedNowMs = Date.parse(nowMinute);
-  const nowMs = Number.isFinite(parsedNowMs) ? parsedNowMs : 0;
+  const nowMs = parseMinuteTickMs(nowMinute);
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -650,7 +650,6 @@ function CatchUpQueueSurface({
   }> = [
     { value: "unread", label: gt`Unread`, count: queue.unreadCount },
     { value: "approvals", label: gt`Approvals`, count: scopedPendingApprovalCount },
-    { value: "attention", label: gt`Attention`, count: queue.attentionCount },
     { value: "recent", label: gt`Recent`, count: queue.recentSettledCount },
   ];
 
@@ -676,7 +675,11 @@ function CatchUpQueueSurface({
       ? gt`All machines`
       : (environmentNameById.get(environmentId) ?? environmentId);
 
-  const headerCount = isApprovalsMode ? scopedPendingApprovalCount : queue.unreadCount;
+  const headerCount = isApprovalsMode
+    ? scopedPendingApprovalCount
+    : mode === "recent"
+      ? queue.items.length
+      : queue.unreadCount;
   const dockToggleLabel = dockPlacement === "right" ? gt`Dock in left sidebar` : gt`Dock on right`;
   const hasDismissedControls = !isApprovalsMode && (queue.dismissedCount > 0 || showDismissed);
   const hasHiddenByProjectScope =
@@ -775,6 +778,7 @@ function CatchUpQueueSurface({
         <div className="min-w-0 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <ToggleGroup
             variant="segmented"
+            size={isCompact ? "compact" : "segmented"}
             value={[mode]}
             onValueChange={(nextValues) => {
               const next = nextValues[0] as CatchUpMode | undefined;
@@ -867,7 +871,7 @@ function CatchUpQueueSurface({
               <ArrowDownUpIcon />
               {approvalSort === "oldest" ? gt`Oldest` : gt`Newest`}
             </Button>
-          ) : (
+          ) : mode === "recent" ? (
             <Menu>
               <MenuTrigger
                 aria-label={gt`Time window: ${{ window: activeWindowLabel }}`}
@@ -889,7 +893,7 @@ function CatchUpQueueSurface({
                 </MenuRadioGroup>
               </MenuPopup>
             </Menu>
-          )}
+          ) : null}
 
           {showEnvironmentFilter ? (
             <Menu>
@@ -950,9 +954,7 @@ function CatchUpQueueSurface({
                     ? singleProjectName !== null
                       ? mode === "unread"
                         ? gt`No unread completions or pending requests in ${{ project: singleProjectName }}.`
-                        : mode === "attention"
-                          ? gt`No threads are waiting for approval, input, or recovery in ${{ project: singleProjectName }}.`
-                          : gt`No threads finished or settled in ${{ project: singleProjectName }}.`
+                        : gt`No threads finished or settled in ${{ project: singleProjectName }}.`
                       : projectCount > 1
                         ? mode === "unread"
                           ? gt`${plural(
@@ -962,27 +964,17 @@ function CatchUpQueueSurface({
                                 other: part`No unread completions or pending requests in the ${{ count: projectCount }} selected projects.`,
                               },
                             )}`
-                          : mode === "attention"
-                            ? gt`${plural(
-                                { count: projectCount },
-                                {
-                                  one: part`No threads are waiting for approval, input, or recovery in the ${{ count: projectCount }} selected project.`,
-                                  other: part`No threads are waiting for approval, input, or recovery in the ${{ count: projectCount }} selected projects.`,
-                                },
-                              )}`
-                            : gt`${plural(
-                                { count: projectCount },
-                                {
-                                  one: part`No threads finished or settled in the ${{ count: projectCount }} selected project.`,
-                                  other: part`No threads finished or settled in the ${{ count: projectCount }} selected projects.`,
-                                },
-                              )}`
+                          : gt`${plural(
+                              { count: projectCount },
+                              {
+                                one: part`No threads finished or settled in the ${{ count: projectCount }} selected project.`,
+                                other: part`No threads finished or settled in the ${{ count: projectCount }} selected projects.`,
+                              },
+                            )}`
                         : gt`No matching items in the selected project scope.`
                     : mode === "unread"
-                      ? gt`No unread completions or pending requests in this time window.`
-                      : mode === "attention"
-                        ? gt`No threads are waiting for approval, input, or recovery.`
-                        : gt`No threads finished or settled in this time window.`}
+                      ? gt`No unread completions or pending requests.`
+                      : gt`No threads finished or settled in this time window.`}
                 </EmptyDescription>
               </EmptyHeader>
               {hasHiddenByProjectScope ? (
@@ -991,7 +983,7 @@ function CatchUpQueueSurface({
                   kind="items"
                   onShowAllProjects={() => setProjectScope("all")}
                 />
-              ) : timeWindow !== "all" ? (
+              ) : mode === "recent" && timeWindow !== "all" ? (
                 <Button size="xs" variant="outline" onClick={() => setTimeWindow("all")}>
                   {gt`Show all time`}
                 </Button>

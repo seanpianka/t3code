@@ -8881,7 +8881,6 @@
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
   "688fefe633059e3b": "Approvals",
-  "7b79d961477d4e6b": "Attention",
   "ac29b0467dc525e8": "Recent",
   "f0a09cc6e2ab64f8": "15m",
   "d87aed5a50460067": "1h",
@@ -8933,7 +8932,6 @@
   "d0f42a068aa97d50": ["머신: ", ["machine"]],
   "274d58df44f692d0": "All caught up",
   "4ad5e6d09faf0e63": [["project"], "에 읽지 않은 완료 또는 대기 중인 요청이 없습니다."],
-  "3f1e5af4dae466b9": [["project"], "에 승인, 입력 또는 복구를 기다리는 스레드가 없습니다."],
   "3af0242910b7aef1": [["project"], "에서 완료되거나 정리된 스레드가 없습니다."],
   "4375d705abf54a7c": [
     [
@@ -8948,19 +8946,6 @@
       }
     ]
   ],
-  "f368c8f673c0f7c2": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [
-          "선택한 프로젝트 ",
-          ["count"],
-          "개에 승인, 입력 또는 복구를 기다리는 스레드가 없습니다."
-        ]
-      }
-    ]
-  ],
   "1f45a845b1b59deb": [
     [
       "count",
@@ -8971,8 +8956,7 @@
     ]
   ],
   "36312733c3be79ed": "선택한 프로젝트 범위에 일치하는 항목이 없습니다.",
-  "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
-  "5eb4d07b02e096b4": "No threads are waiting for approval, input, or recovery.",
+  "8581823cde47e5b8": "No unread completions or pending requests.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",

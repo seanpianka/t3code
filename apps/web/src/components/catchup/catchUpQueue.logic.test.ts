@@ -18,6 +18,7 @@ import {
   extractCatchUpRecap,
   formatCatchUpExcerpt,
   formatDurationCompact,
+  parseMinuteTickMs,
   resolveCatchUpSidebarProjectScope,
 } from "./catchUpQueue.logic";
 
@@ -134,7 +135,6 @@ describe("deriveCatchUpQueue", () => {
       ["t-completed", "completed"],
     ]);
     expect(unread.unreadCount).toBe(3);
-    expect(unread.attentionCount).toBe(1);
     expect(unread.recentSettledCount).toBe(1);
 
     const recent = deriveCatchUpQueue({
@@ -236,7 +236,7 @@ describe("deriveCatchUpQueue", () => {
     const windowFiltered = deriveCatchUpQueue({
       threads: [recentMac, oldLinux],
       nowMs: NOW_MS,
-      mode: "unread",
+      mode: "recent",
       timeWindow: "1h",
       environmentId: "all",
       showDismissed: false,
@@ -244,6 +244,18 @@ describe("deriveCatchUpQueue", () => {
       dismissedByThreadKey: {},
     });
     expect(windowFiltered.items.map((item) => item.thread.id)).toEqual(["t-recent"]);
+
+    const unreadIgnoresWindow = deriveCatchUpQueue({
+      threads: [recentMac, oldLinux],
+      nowMs: NOW_MS,
+      mode: "unread",
+      timeWindow: "1h",
+      environmentId: "all",
+      showDismissed: false,
+      localVisitedAtByKey: {},
+      dismissedByThreadKey: {},
+    });
+    expect(unreadIgnoresWindow.items.map((item) => item.thread.id)).toEqual(["t-recent", "t-old"]);
 
     const envFiltered = deriveCatchUpQueue({
       threads: [recentMac, oldLinux],
@@ -670,20 +682,19 @@ describe("deriveCatchUpQueue project scoping", () => {
       "t-scoped-linux",
     ]);
     expect(unreadScoped.unreadCount).toBe(2);
-    expect(unreadScoped.attentionCount).toBe(1);
     expect(unreadScoped.recentSettledCount).toBe(1);
     expect(unreadScoped.dismissedCount).toBe(1);
     expect(unreadScoped.environmentOptions.map((opt) => [opt.environmentId, opt.count])).toEqual([
       ["env-linux", 1],
       ["env-mac", 1],
     ]);
-    // otherMacAttention + otherLinuxUnread pass 1h window + unread + not dismissed; otherOldUnread & otherDismissed do not
-    expect(unreadScoped.hiddenByProjectScopeCount).toBe(2);
+    // Unread ignores timeWindow: otherMacAttention + otherLinuxUnread + otherOldUnread are hidden (otherDismissed is dismissed)
+    expect(unreadScoped.hiddenByProjectScopeCount).toBe(3);
 
-    const attentionMacScoped = deriveCatchUpQueue({
+    const recentMacScoped = deriveCatchUpQueue({
       threads,
       nowMs: NOW_MS,
-      mode: "attention",
+      mode: "recent",
       timeWindow: "1h",
       environmentId: "env-mac" as EnvironmentId,
       showDismissed: false,
@@ -691,8 +702,8 @@ describe("deriveCatchUpQueue project scoping", () => {
       dismissedByThreadKey,
       scopedProjectKeys,
     });
-    expect(attentionMacScoped.items.map((item) => item.thread.id)).toEqual(["t-scoped-mac"]);
-    expect(attentionMacScoped.hiddenByProjectScopeCount).toBe(1);
+    expect(recentMacScoped.items.map((item) => item.thread.id)).toEqual(["t-scoped-mac"]);
+    expect(recentMacScoped.hiddenByProjectScopeCount).toBe(1);
 
     const withDismissedScoped = deriveCatchUpQueue({
       threads,
@@ -709,8 +720,8 @@ describe("deriveCatchUpQueue project scoping", () => {
       "t-scoped-mac",
       "t-scoped-dismissed",
     ]);
-    // otherMacAttention + otherDismissed on env-mac within 1h
-    expect(withDismissedScoped.hiddenByProjectScopeCount).toBe(2);
+    // Unread ignores timeWindow: otherMacAttention + otherOldUnread + otherDismissed on env-mac
+    expect(withDismissedScoped.hiddenByProjectScopeCount).toBe(3);
   });
 
   it("keeps global behavior and hiddenByProjectScopeCount 0 when scopedProjectKeys is omitted, null, or empty", () => {
@@ -732,5 +743,58 @@ describe("deriveCatchUpQueue project scoping", () => {
       expect(result.items).toHaveLength(2);
       expect(result.hiddenByProjectScopeCount).toBe(0);
     }
+  });
+
+  it("keeps approval threads with recent run starts inside Recent 1h window", () => {
+    const staleUpdatedApproval = makeThread({
+      id: "t-approval-recent-run",
+      hasPendingApprovals: true,
+      updatedAt: "2026-12-08T08:00:00.000Z",
+      latestRun: {
+        runId: "run-approval" as RunId,
+        status: "running",
+        requestedAt: "2026-12-08T11:30:00.000Z",
+        startedAt: "2026-12-08T11:32:00.000Z",
+        completedAt: null,
+        assistantMessageId: null,
+      },
+      runtime: {
+        status: "idle",
+        activeRunId: null,
+        providerInstanceId: "codex" as ProviderInstanceId,
+        providerName: "Codex",
+        lastError: null,
+        updatedAt: "2026-12-08T08:00:00.000Z",
+      },
+    });
+    const oldUnreadCompletion = makeThread({
+      id: "t-old-unread",
+      updatedAt: "2026-12-07T09:00:00.000Z",
+      latestRun: {
+        runId: "run-old" as RunId,
+        status: "completed",
+        requestedAt: "2026-12-07T08:55:00.000Z",
+        startedAt: "2026-12-07T08:55:00.000Z",
+        completedAt: "2026-12-07T09:00:00.000Z",
+        assistantMessageId: "msg-old" as MessageId,
+      },
+    });
+
+    const recent1h = deriveCatchUpQueue({
+      threads: [staleUpdatedApproval, oldUnreadCompletion],
+      nowMs: NOW_MS,
+      mode: "recent",
+      timeWindow: "1h",
+      environmentId: "all",
+      showDismissed: false,
+      localVisitedAtByKey: {},
+      dismissedByThreadKey: {},
+    });
+    expect(recent1h.items.map((item) => item.thread.id)).toEqual(["t-approval-recent-run"]);
+  });
+
+  it("parses zoneless UTC minuteTick snapshots as UTC rather than local time", () => {
+    expect(parseMinuteTickMs("2026-12-09T19:40")).toBe(Date.UTC(2026, 11, 9, 19, 40));
+    expect(parseMinuteTickMs("2026-12-09T19:40:00.000Z")).toBe(Date.UTC(2026, 11, 9, 19, 40));
   });
 });

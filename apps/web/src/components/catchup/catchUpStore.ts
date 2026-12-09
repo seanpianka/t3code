@@ -127,7 +127,7 @@ interface CatchUpStoreState {
 export const useCatchUpStore = create<CatchUpStoreState>((set) => ({
   open: false,
   mode: "unread",
-  timeWindow: "all",
+  timeWindow: "1h",
   environmentId: "all",
   showDismissed: false,
   dismissedByThreadKey: loadDismissedMap(),
@@ -143,11 +143,7 @@ export const useCatchUpStore = create<CatchUpStoreState>((set) => ({
     })),
   closeCatchUp: () => set({ open: false }),
   toggleCatchUp: () => set((state) => ({ open: !state.open })),
-  setMode: (mode) =>
-    set((state) => ({
-      mode,
-      timeWindow: mode === "recent" && state.timeWindow === "all" ? "1h" : state.timeWindow,
-    })),
+  setMode: (mode) => set({ mode }),
   setTimeWindow: (timeWindow) => set({ timeWindow }),
   setEnvironmentId: (environmentId) => set({ environmentId }),
   setShowDismissed: (showDismissed) => set({ showDismissed }),

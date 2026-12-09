@@ -8,22 +8,24 @@ import { cn, isMacPlatform } from "~/lib/utils";
 import { environmentThreadShells } from "~/state/threads";
 import { useUiStateStore } from "~/uiStateStore";
 import { pendingApprovalThreadCountAtom } from "./approvalQueueAtoms";
-import { deriveCatchUpQueue } from "./catchUpQueue.logic";
+import { deriveCatchUpQueue, parseMinuteTickMs } from "./catchUpQueue.logic";
 import { useCatchUpStore } from "./catchUpStore";
 
 export function CatchUpButton() {
   const gt = useGT();
+  const open = useCatchUpStore((state) => state.open);
   const openCatchUp = useCatchUpStore((state) => state.openCatchUp);
+  const closeCatchUp = useCatchUpStore((state) => state.closeCatchUp);
   const dismissedByThreadKey = useCatchUpStore((state) => state.dismissedByThreadKey);
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const pendingApprovalCount = useAtomValue(pendingApprovalThreadCountAtom);
   const localVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);
   const nowMinute = useNowMinute();
-  const nowMs = Date.parse(nowMinute);
+  const nowMs = parseMinuteTickMs(nowMinute);
 
   const summary = deriveCatchUpQueue({
     threads,
-    nowMs: Number.isFinite(nowMs) ? nowMs : 0,
+    nowMs,
     mode: "unread",
     timeWindow: "all",
     environmentId: "all",
@@ -63,8 +65,16 @@ export function CatchUpButton() {
     <SidebarHeaderIconButton
       label={label}
       tooltip={tooltip}
+      aria-pressed={open}
+      data-active={open ? "true" : undefined}
       data-testid="catch-up-queue-trigger"
-      onClick={() => openCatchUp(hasApprovals ? { mode: "approvals" } : undefined)}
+      onClick={() => {
+        if (open) {
+          closeCatchUp();
+          return;
+        }
+        openCatchUp(hasApprovals ? { mode: "approvals" } : undefined);
+      }}
     >
       <BellIcon className={cn(hasApprovals && "text-warning-foreground")} />
       {hasApprovals || hasUnread ? (
