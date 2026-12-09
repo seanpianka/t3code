@@ -89,6 +89,7 @@ import {
   type RememberedTimelinePosition,
   rememberTimelinePosition,
 } from "./timelineScrollAnchoring";
+import { TimelineViewScopeContext, scopeTimelineKey } from "./timelineViewScope";
 import { AssistantSelectionToolbar } from "./AssistantSelectionToolbar";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { type AssistantCitationRequest } from "./AssistantCitationSource";
@@ -480,7 +481,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const previewEndInset = canvas?.previewEndInset;
   const contentInsetEndAdjustment =
     previewEndInset == null ? composerInsetEnd : Math.max(composerInsetEnd, previewEndInset);
-  const listIdentityKey = displayThreadKey ?? routeThreadKey;
+  const viewScope = use(TimelineViewScopeContext);
+  const baseIdentityKey = displayThreadKey ?? routeThreadKey;
+  const listIdentityKey = scopeTimelineKey(viewScope, baseIdentityKey);
   // LegendList keys its WeakMap size cache by keyExtractor; a per-mount instance lets
   // unmounted timelines and their detached DOM be collected.
   const [keyExtractor] = useState(createTimelineKeyExtractor);
@@ -1079,6 +1082,105 @@ const ConversationTimeline = memo(function ConversationTimeline({
       rememberTimelinePosition(last.threadKey, last.position, false);
     }
   };
+  const headerSizeRef = useRef(0);
+  const outgoingScrollSnapshotRef = useRef<{
+    readonly rows: ReadonlyArray<MessagesTimelineRow>;
+    readonly liveFollowEnabled: boolean;
+    readonly anchoredEndSpace: boolean;
+    readonly restoringThreadPosition: boolean;
+    readonly paintedExpandedRunIds: ReadonlySet<RunId>;
+    readonly paintedExpandedWorkGroupIds: ReadonlySet<string>;
+    readonly paintedExpandedAttemptIds: ReadonlySet<RunAttemptId>;
+    readonly workGroupViewState: WorkGroupViewState;
+  } | null>(null);
+  const hasAnchoredEndSpace = anchoredEndSpace !== undefined;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- captures committed scroll context for the save-before-switch cleanup without reading refs in render
+  useLayoutEffect(() => {
+    outgoingScrollSnapshotRef.current = {
+      rows,
+      liveFollowEnabled,
+      anchoredEndSpace: hasAnchoredEndSpace,
+      restoringThreadPosition,
+      paintedExpandedRunIds,
+      paintedExpandedWorkGroupIds,
+      paintedExpandedAttemptIds,
+      workGroupViewState,
+    };
+  }, [
+    hasAnchoredEndSpace,
+    liveFollowEnabled,
+    paintedExpandedAttemptIds,
+    paintedExpandedRunIds,
+    paintedExpandedWorkGroupIds,
+    restoringThreadPosition,
+    rows,
+    workGroupViewState,
+  ]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves outgoing tab scroll and follow state before the incoming tab restores
+  useLayoutEffect(() => {
+    return () => {
+      const snapshot = outgoingScrollSnapshotRef.current;
+      if (!snapshot || snapshot.restoringThreadPosition) return;
+      const followingEnd = snapshot.liveFollowEnabled && !snapshot.anchoredEndSpace;
+      const state = listRef.current?.getState?.();
+      const element = listRef.current?.getScrollableNode();
+      if (state && element && element.clientHeight > 0 && snapshot.rows.length > 0) {
+        const sameData = state.data === snapshot.rows;
+        const liveScroll = element.scrollTop;
+        const isAtEnd = sameData
+          ? resolveTimelineIsAtEnd({
+              ...state,
+              scroll: liveScroll,
+            })
+          : resolveTimelineIsAtEnd({
+              contentLength: element.scrollHeight,
+              scroll: liveScroll,
+              scrollLength: element.clientHeight,
+            });
+        // LegendList replaces state.props.data during render before layout cleanups run,
+        // while state.positions still reflects snapshot.rows until LegendList's own layout effect.
+        const scrollWithinItems = Math.max(0, liveScroll - headerSizeRef.current);
+        const position = resolveWorkGroupScrollAnchor({
+          data: snapshot.rows,
+          scroll: scrollWithinItems,
+          positionAtIndex: state.positionAtIndex,
+        });
+        if (position && isAtEnd !== undefined) {
+          const index = sameData ? state.indexByKey(position.rowId) : undefined;
+          const row =
+            index === undefined
+              ? element.querySelector<HTMLElement>(
+                  `[data-timeline-row-id="${CSS.escape(position.rowId)}"]`,
+                )
+              : state.elementAtIndex(index);
+          const measured = {
+            ...position,
+            offsetWithinRow: row
+              ? element.getBoundingClientRect().top - row.getBoundingClientRect().top
+              : position.offsetWithinRow,
+            scrollOffset: liveScroll,
+            atEnd: isAtEnd,
+            disclosures: {
+              runs: snapshot.paintedExpandedRunIds,
+              workGroups: snapshot.paintedExpandedWorkGroupIds,
+              attempts: snapshot.paintedExpandedAttemptIds,
+              workGroupState: snapshot.workGroupViewState,
+            },
+          };
+          lastRememberedRef.current = {
+            data: snapshot.rows,
+            threadKey: listIdentityKey,
+            position: measured,
+          };
+          rememberTimelinePosition(listIdentityKey, measured, followingEnd);
+          return;
+        }
+      }
+      if (lastRememberedRef.current?.threadKey === listIdentityKey) {
+        rememberTimelinePosition(listIdentityKey, lastRememberedRef.current.position, followingEnd);
+      }
+    };
+  }, [listIdentityKey, listRef]);
 
   const gapSeamsByRow = historyGapSeamsByRow(
     historyControls?.gaps,
@@ -1096,7 +1198,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const autoLoadThreadKeyRef = useRef(listIdentityKey);
   const autoLoadSettleFrameRef = useRef<number | null>(null);
-  const headerSizeRef = useRef(0);
   const handleListMetricsChange = useStableCallback((metrics: { readonly headerSize: number }) => {
     headerSizeRef.current = Number.isFinite(metrics.headerSize) ? metrics.headerSize : 0;
     scheduleMinimapRefresh();

@@ -4,6 +4,7 @@ import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
 import { Debouncer } from "@tanstack/react-pacer";
 import {
   type SetStateAction,
+  use,
   useLayoutEffect,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import {
   observeTimelineRun,
   type TimelineRunObservation,
 } from "./timelineScrollAnchoring";
+import { TimelineViewScopeContext, scopeTimelineKey } from "./timelineViewScope";
 import { createPageScrollController, type PageScrollKey } from "./pageScrollController";
 import {
   FOLLOWING,
@@ -177,15 +179,19 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     timelineAnchorMessageId,
     setTimelineAnchor,
   } = input;
+  const viewScope = use(TimelineViewScopeContext);
+  const scopedRouteThreadKey = scopeTimelineKey(viewScope, routeThreadKey);
+  const scopedActiveThreadKey =
+    activeThreadKey === null ? null : scopeTimelineKey(viewScope, activeThreadKey);
   const [visitState, setVisit] = useState<TimelineFollowVisit>(() => ({
-    threadKey: activeThreadKey,
-    followEnd: readTimelinePosition(routeThreadKey)?.atEnd !== false,
+    threadKey: scopedActiveThreadKey,
+    followEnd: readTimelinePosition(scopedRouteThreadKey)?.atEnd !== false,
   }));
   let visit = visitState;
-  if (visit.threadKey !== activeThreadKey) {
+  if (visit.threadKey !== scopedActiveThreadKey) {
     visit = {
-      threadKey: activeThreadKey,
-      followEnd: readTimelinePosition(routeThreadKey)?.atEnd !== false,
+      threadKey: scopedActiveThreadKey,
+      followEnd: readTimelinePosition(scopedRouteThreadKey)?.atEnd !== false,
     };
     setVisit(visit);
   }
