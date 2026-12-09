@@ -71,10 +71,12 @@ import {
   ChevronRightIcon,
   CopyIcon,
   CornerLeftUpIcon,
+  ExternalLinkIcon,
   FileSearchIcon,
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  GlobeIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -102,6 +104,7 @@ import {
   openTargetInNewTabAndNavigate,
 } from "./tabs/chatTabNavigation";
 import { useChatTabStore } from "./tabs/chatTabStore";
+import { buildWindowScopeUrl, useWindowScopeStore } from "./tabs/windowScopeStore";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -159,6 +162,7 @@ import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpdate";
 import {
+  useEnvironmentIdentities,
   useEnvironmentProviders,
   useEnvironments,
   usePrimaryEnvironmentId,
@@ -569,6 +573,9 @@ function OpenCommandPaletteDialog(props: {
   const chatTabs = useChatTabStore((state) => state.tabs);
   const activeChatTabId = useChatTabStore((state) => state.activeTabId);
   const closedChatTabs = useChatTabStore((state) => state.closedTabs);
+  const environmentIdentities = useEnvironmentIdentities();
+  const windowEnvironmentIds = useWindowScopeStore((state) => state.environmentIds);
+  const windowProjectScopeKeys = useWindowScopeStore((state) => state.projectScopeKeys);
   const projects = useProjects();
   const referenceThreadRef =
     pathname === "/pull-requests"
@@ -2130,6 +2137,54 @@ function OpenCommandPaletteDialog(props: {
         if (prevTab) {
           await navigateToThreadRouteTarget(navigate, prevTab.target);
         }
+      },
+    });
+  }
+
+  for (const environment of environmentIdentities) {
+    actionItems.push({
+      kind: "action",
+      value: `action:window-scope-env:${environment.environmentId}`,
+      searchTerms: ["window", "scope", "environment", "filter", environment.label],
+      title: gt`Scope window to environment: ${{ environment: environment.label }}`,
+      icon: <GlobeIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useWindowScopeStore.getState().setEnvironmentIds([environment.environmentId]);
+      },
+    });
+  }
+
+  if (
+    windowEnvironmentIds.length > 0 ||
+    (windowProjectScopeKeys !== null && windowProjectScopeKeys.length > 0)
+  ) {
+    actionItems.push({
+      kind: "action",
+      value: "action:window-scope-reset",
+      searchTerms: ["window", "scope", "reset", "clear", "all", "environment", "project"],
+      title: gt`Reset window scope`,
+      icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useWindowScopeStore.getState().resetWindowScope();
+      },
+    });
+  }
+
+  for (const environment of environmentIdentities) {
+    actionItems.push({
+      kind: "action",
+      value: `action:window-open-env:${environment.environmentId}`,
+      searchTerms: ["window", "open", "new", "environment", environment.label],
+      title: gt`Open ${{ environment: environment.label }} in new window`,
+      icon: <ExternalLinkIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        window.open(
+          buildWindowScopeUrl(window.location.href, {
+            environmentIds: [environment.environmentId],
+          }),
+          "_blank",
+          "noopener",
+        );
       },
     });
   }
