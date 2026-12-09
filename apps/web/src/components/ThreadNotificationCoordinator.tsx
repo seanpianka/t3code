@@ -108,19 +108,44 @@ export function startThreadNotifications(
     pending.delete(tag);
     setNotificationBadge(pending.size);
   };
-  // Toast ids by thread key, so hiding or opening a thread, or removing its environment, closes them.
-  const openToasts = new Map<string, Array<ToastId>>();
+  // Toast entries by thread key, so hiding, opening, resolving attention, or removing an environment closes them.
+  const openToasts = new Map<
+    string,
+    Array<{ readonly id: ToastId; readonly attention: string | null }>
+  >();
   const forgetToast = (key: string, toastId: ToastId) => {
-    const remaining = (openToasts.get(key) ?? []).filter((id) => id !== toastId);
+    const remaining = (openToasts.get(key) ?? []).filter((entry) => entry.id !== toastId);
     if (remaining.length === 0) openToasts.delete(key);
     else openToasts.set(key, remaining);
   };
   const closeToasts = (shouldClose: (key: string) => boolean) => {
-    for (const [key, toastIds] of openToasts) {
+    for (const [key, entries] of openToasts) {
       if (!shouldClose(key)) continue;
-      for (const toastId of toastIds) toastManager.close(toastId);
       openToasts.delete(key);
+      for (const entry of entries) toastManager.close(entry.id);
     }
+  };
+  const closeResolvedAttentionToasts = (
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+    currentAttention: string | null,
+  ) => {
+    const key = threadKey({ environmentId, threadId });
+    const entries = openToasts.get(key);
+    if (!entries) return;
+    const toClose: Array<ToastId> = [];
+    const remaining: Array<{ readonly id: ToastId; readonly attention: string | null }> = [];
+    for (const entry of entries) {
+      if (entry.attention !== null && entry.attention !== currentAttention) {
+        toClose.push(entry.id);
+      } else {
+        remaining.push(entry);
+      }
+    }
+    if (toClose.length === 0) return;
+    if (remaining.length === 0) openToasts.delete(key);
+    else openToasts.set(key, remaining);
+    for (const toastId of toClose) toastManager.close(toastId);
   };
   const activeThread = () =>
     (router.state.matches.at(-1)?.params ?? {}) as {
@@ -225,7 +250,10 @@ export function startThreadNotifications(
           },
         },
       });
-      openToasts.set(toastKey, [...(openToasts.get(toastKey) ?? []), toastId]);
+      openToasts.set(toastKey, [
+        ...(openToasts.get(toastKey) ?? []),
+        { id: toastId, attention: kind === "input" ? state.attention : null },
+      ]);
       return;
     }
     if (
@@ -330,6 +358,7 @@ export function startThreadNotifications(
       next.set(thread.id, state);
       changed.push([prior, state]);
       closeVisitedPending(environmentId, thread);
+      closeResolvedAttentionToasts(environmentId, thread.id, state.attention);
     }
     entry.reconnecting = false;
     entry.previous = next;

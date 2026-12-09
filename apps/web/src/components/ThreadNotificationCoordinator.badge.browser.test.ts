@@ -436,3 +436,56 @@ it("gives each Windows notification for a thread its own tag and closes the prev
     params: { environmentId: EnvironmentId.make("one"), threadId: "thread" },
   });
 });
+
+it("dismisses an in-app approval toast when the approval resolves or is replaced, while keeping completion toasts", async () => {
+  await using app = setup();
+  let nextToastId = 0;
+  state.toast.mockImplementation(() => `toast-${(nextToastId += 1)}`);
+  state.inApp = true;
+  focused = true;
+  app.start();
+
+  // First approval opens toast-1
+  state.shells.set("one", shell({ hasPendingApprovals: true, pendingRequestId: "request-1" }));
+  expect(state.toast).toHaveBeenCalledTimes(1);
+  expect(state.closeToast).not.toHaveBeenCalled();
+
+  // Another shell update while request-1 is still pending keeps toast-1 open
+  state.shells.set(
+    "one",
+    shell({ hasPendingApprovals: true, pendingRequestId: "request-1", title: "Updated title" }),
+  );
+  expect(state.closeToast).not.toHaveBeenCalled();
+
+  // Resolving the approval (e.g. from the approval queue or thread) closes toast-1
+  state.shells.set("one", shell({ hasPendingApprovals: false }));
+  expect(state.closeToast).toHaveBeenCalledWith("toast-1");
+
+  // Replacing a pending approval with a newer one closes the stale toast and opens a fresh one
+  state.shells.set("one", shell({ hasPendingApprovals: true, pendingRequestId: "request-2" }));
+  expect(state.toast).toHaveBeenCalledTimes(2);
+  state.shells.set("one", shell({ hasPendingApprovals: true, pendingRequestId: "request-3" }));
+  expect(state.closeToast).toHaveBeenCalledWith("toast-2");
+  expect(state.toast).toHaveBeenCalledTimes(3);
+
+  // Completing the thread closes the approval toast and shows a completion toast that survives updates
+  state.shells.set(
+    "one",
+    shell({
+      hasPendingApprovals: false,
+      latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:05:00.000Z" },
+    }),
+  );
+  expect(state.closeToast).toHaveBeenCalledWith("toast-3");
+  expect(state.toast).toHaveBeenCalledTimes(4);
+
+  state.shells.set(
+    "one",
+    shell({
+      title: "Renamed after completion",
+      hasPendingApprovals: false,
+      latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:05:00.000Z" },
+    }),
+  );
+  expect(state.closeToast).not.toHaveBeenCalledWith("toast-4");
+});
