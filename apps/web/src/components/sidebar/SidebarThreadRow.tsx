@@ -107,6 +107,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-status";
 import {
   animateSidebarLayoutChanges,
+  isSidebarNestedLinkClick,
   resolveSidebarRowAccessibility,
   type SidebarDropVerb,
   resolveThreadLastVisitedAt,
@@ -720,6 +721,7 @@ type SidebarThreadRowProps = {
   providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
   timestampFormat: TimestampFormat;
   onThreadClick: (event: ReactMouseEvent, threadRef: ScopedThreadRef) => void;
+  onOpenThreadInNewTab?: ((threadRef: ScopedThreadRef) => void) | undefined;
   onThreadActivate: (threadRef: ScopedThreadRef) => void;
   onStartRename: (threadRef: ScopedThreadRef, title: string) => void;
   onRenameTitleChange: (title: string) => void;
@@ -827,6 +829,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onActionSweepStart,
     onSnooze,
     onStartRename,
+    onOpenThreadInNewTab,
     onThreadActivate,
     onThreadClick,
     onUnsettle,
@@ -1052,6 +1055,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const intentPrefetch = props.preview ? NO_INTENT_PREFETCH : threadPrefetch;
   const handleClick = (event: ReactMouseEvent) => {
     onThreadClick(event, threadRef);
+  };
+  const handleMouseDown = (event: ReactMouseEvent) => {
+    if (event.button === 1 && onOpenThreadInNewTab) {
+      event.preventDefault();
+    }
+  };
+  const handleAuxClick = (event: ReactMouseEvent) => {
+    if (event.button !== 1 || !onOpenThreadInNewTab || isSidebarNestedLinkClick(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    onOpenThreadInNewTab(threadRef);
   };
   const handleAcknowledgeWokeClick = (event: ReactMouseEvent) => {
     event.preventDefault();
@@ -1856,6 +1872,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 outline ? "ps-3" : inFolder && "ps-9",
               )}
               onClick={handleClick}
+              onMouseDown={handleMouseDown}
+              onAuxClick={handleAuxClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
               onPointerLeave={intentPrefetch.onPointerLeave}
               onPointerDown={intentPrefetch.onPointerDown}
@@ -2110,6 +2128,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-busy={isRegeneratingTitle || undefined}
             className={rowSurfaceClassName}
             onClick={handleClick}
+            onMouseDown={handleMouseDown}
+            onAuxClick={handleAuxClick}
             onPointerEnter={intentPrefetch.onPointerEnter}
             onPointerLeave={intentPrefetch.onPointerLeave}
             onPointerDown={intentPrefetch.onPointerDown}
@@ -2293,6 +2313,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   searchMatchQuery?: string;
   onHighlight: () => void;
   onSelect: () => void;
+  onOpenThreadInNewTab?: ((threadRef: ScopedThreadRef) => void) | undefined;
   onContextMenu: (
     threadRef: ScopedThreadRef,
     position: { x: number; y: number },
@@ -2420,6 +2441,23 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               event.preventDefault();
             }}
             onClick={props.onSelect}
+            onMouseDown={(event) => {
+              if (event.button === 1 && props.onOpenThreadInNewTab) {
+                event.preventDefault();
+              }
+            }}
+            onAuxClick={(event) => {
+              if (
+                event.button !== 1 ||
+                !props.onOpenThreadInNewTab ||
+                isSidebarNestedLinkClick(event.target)
+              ) {
+                return;
+              }
+              event.preventDefault();
+              event.stopPropagation();
+              props.onOpenThreadInNewTab(threadRef);
+            }}
             onContextMenu={(event) => {
               event.preventDefault();
               props.onContextMenu(

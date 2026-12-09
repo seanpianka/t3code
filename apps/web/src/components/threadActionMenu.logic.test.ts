@@ -77,4 +77,18 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
   });
+
+  it("includes open-in-new-tab as a read-only local navigation action when enabled", () => {
+    const items = buildThreadActionMenuItems({
+      ...baseState,
+      canOperate: false,
+      canOpenInNewTab: true,
+    });
+    const openInNewTab = items.find((item) => item.id === "open-in-new-tab");
+    expect(openInNewTab).toMatchObject({
+      id: "open-in-new-tab",
+      label: "Open in new tab",
+    });
+    expect(openInNewTab?.disabled).toBeUndefined();
+  });
 });

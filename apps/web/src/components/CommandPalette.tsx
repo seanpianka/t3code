@@ -67,7 +67,9 @@ import {
   BugIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
+  CopyIcon,
   CornerLeftUpIcon,
   FileSearchIcon,
   FolderGit2Icon,
@@ -77,6 +79,7 @@ import {
   LinkIcon,
   MessageSquareIcon,
   PaletteIcon,
+  PlusIcon,
   RotateCcwIcon,
   SettingsIcon,
   MonitorIcon,
@@ -90,9 +93,15 @@ import {
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
+  XIcon,
 } from "lucide-react";
 import { useCatchUpStore } from "./catchup/catchUpStore";
 import { useComposerFullscreenStore } from "./chat/composerFullscreenStore";
+import {
+  navigateToThreadRouteTarget,
+  openTargetInNewTabAndNavigate,
+} from "./tabs/chatTabNavigation";
+import { useChatTabStore } from "./tabs/chatTabStore";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -557,6 +566,9 @@ function OpenCommandPaletteDialog(props: {
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
+  const chatTabs = useChatTabStore((state) => state.tabs);
+  const activeChatTabId = useChatTabStore((state) => state.activeTabId);
+  const closedChatTabs = useChatTabStore((state) => state.closedTabs);
   const projects = useProjects();
   const referenceThreadRef =
     pathname === "/pull-requests"
@@ -2019,6 +2031,106 @@ function OpenCommandPaletteDialog(props: {
       useComposerFullscreenStore.getState().toggleFullscreen();
     },
   });
+
+  if (paletteRouteTarget !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:chat-tab-open-current",
+      searchTerms: ["tab", "tabs", "new tab", "open", "thread"],
+      title: gt`Open current thread in new tab`,
+      icon: <PlusIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openTargetInNewTabAndNavigate(navigate, paletteRouteTarget);
+      },
+    });
+  }
+
+  if (activeChatTabId !== null || paletteRouteTarget !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:chat-tab-duplicate",
+      searchTerms: ["tab", "tabs", "duplicate", "clone", "copy"],
+      title: gt`Duplicate active tab`,
+      icon: <CopyIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        const store = useChatTabStore.getState();
+        const duplicated = store.activeTabId
+          ? (store.duplicateTab(store.activeTabId) ??
+            (paletteRouteTarget ? store.openInNewTab(paletteRouteTarget) : null))
+          : paletteRouteTarget
+            ? store.openInNewTab(paletteRouteTarget)
+            : null;
+        if (duplicated) {
+          await navigateToThreadRouteTarget(navigate, duplicated.target);
+        }
+      },
+    });
+  }
+
+  if (chatTabs.length > 1 || activeChatTabId !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:chat-tab-close",
+      searchTerms: ["tab", "tabs", "close"],
+      title: gt`Close tab`,
+      icon: <XIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        const store = useChatTabStore.getState();
+        const targetTabId = store.activeTabId ?? store.tabs[0]?.id ?? null;
+        if (targetTabId === null) return;
+        const nextActiveTab = store.closeTab(targetTabId);
+        if (nextActiveTab) {
+          await navigateToThreadRouteTarget(navigate, nextActiveTab.target);
+        }
+      },
+    });
+  }
+
+  if (closedChatTabs.length > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:chat-tab-reopen",
+      searchTerms: ["tab", "tabs", "reopen", "undo", "closed"],
+      title: gt`Reopen closed tab`,
+      icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        const reopenedTab = useChatTabStore.getState().reopenClosedTab();
+        if (reopenedTab) {
+          await navigateToThreadRouteTarget(navigate, reopenedTab.target);
+        }
+      },
+    });
+  }
+
+  if (chatTabs.length > 1) {
+    actionItems.push({
+      kind: "action",
+      value: "action:chat-tab-next",
+      searchTerms: ["tab", "tabs", "next", "switch", "cycle"],
+      title: gt`Next tab`,
+      icon: <ChevronRightIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        const nextTab = useChatTabStore.getState().activateAdjacentTab(1);
+        if (nextTab) {
+          await navigateToThreadRouteTarget(navigate, nextTab.target);
+        }
+      },
+    });
+
+    actionItems.push({
+      kind: "action",
+      value: "action:chat-tab-previous",
+      searchTerms: ["tab", "tabs", "previous", "prev", "switch", "cycle"],
+      title: gt`Previous tab`,
+      icon: <ChevronLeftIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        const prevTab = useChatTabStore.getState().activateAdjacentTab(-1);
+        if (prevTab) {
+          await navigateToThreadRouteTarget(navigate, prevTab.target);
+        }
+      },
+    });
+  }
 
   actionItems.push({
     kind: "action",

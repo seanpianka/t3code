@@ -323,6 +323,8 @@ import {
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
+import { openTargetInNewTabAndNavigate } from "./tabs/chatTabNavigation";
+import { useChatTabStore } from "./tabs/chatTabStore";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -1618,6 +1620,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ...(state ? { state } : {}),
     });
   };
+  const openThreadInNewTab = (threadRef: ScopedThreadRef) => {
+    if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
+      clearSelection();
+    }
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+    openTargetInNewTabAndNavigate(router.navigate, { kind: "server", threadRef });
+  };
+  const openThreadInNewTabStable = useStableCallback(openThreadInNewTab);
 
   const handleThreadFileDrop = async (threadRef: ScopedThreadRef, files: File[]) => {
     const landedBefore =
@@ -1752,6 +1764,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       routeRowThreadKey !== null && orderedThreadKeysRef.current.includes(routeRowThreadKey)
         ? routeRowThreadKey
         : null;
+    if (event.altKey && !isModClick && !event.shiftKey) {
+      event.preventDefault();
+      openThreadInNewTab(threadRef);
+      return;
+    }
     if (isModClick) {
       event.preventDefault();
       toggleThreadSelection(threadKey, openThreadKey);
@@ -3095,6 +3112,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 threadRef.environmentId,
                 AuthOrchestrationOperateScope,
               ),
+              canOpenInNewTab: true,
               canTriage: threadTriagePermitted(threadRef.environmentId),
               ...(groups ? { grouped: !!thread.group, groups } : {}),
               branch: thread.branch ?? null,
@@ -3164,6 +3182,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "open-in-new-tab":
+            openThreadInNewTab(threadRef);
+            return;
           case "group":
             openThreadGroupDialog({ kind: "add", threads: [thread] });
             return;
@@ -3423,6 +3444,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return;
       }
       if (jumpIndex === null) return;
+      if (useChatTabStore.getState().tabs.length > 1) return;
       navigateToRowKey(orderedRowKeys[jumpIndex] ?? null);
     };
     const onCaptureKeyDown = (event: KeyboardEvent) => onWindowKeyDown(event, true);
@@ -3836,6 +3858,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           setActiveSearchResultIndex(index);
                         }}
                         onSelect={() => selectThreadSearchResult(thread)}
+                        onOpenThreadInNewTab={openThreadInNewTabStable}
                         onContextMenu={handleSearchResultContextMenu}
                         onFileDropThreads={handleThreadFileDrop}
                       />
@@ -4038,6 +4061,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           timestampFormat={timestampFormat}
                           onThreadClick={handleThreadClickStable}
+                          onOpenThreadInNewTab={openThreadInNewTabStable}
                           onThreadActivate={navigateToThread}
                           onStartRename={startThreadRename}
                           onRenameTitleChange={setRenamingTitle}

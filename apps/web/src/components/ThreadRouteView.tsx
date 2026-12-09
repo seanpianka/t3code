@@ -10,6 +10,10 @@ import { useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
+import { TimelineViewScopeContext } from "./chat/timelineViewScope";
+import { ChatTabShortcuts, ChatTabStrip } from "./tabs/ChatTabStrip";
+import { navigateToThreadRouteTarget } from "./tabs/chatTabNavigation";
+import { useChatTabStore } from "./tabs/chatTabStore";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
@@ -170,7 +174,47 @@ export function ThreadRouteView({
     unlistedThreadDetail.error,
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
+  const activeTabId = useChatTabStore((state) => state.activeTabId);
+  const targetKind = target.kind;
+  const serverEnvironmentId = serverThreadRef?.environmentId ?? null;
+  const serverThreadId = serverThreadRef?.threadId ?? null;
+  const draftRedirectEnvironmentId = draftRedirect?.environmentId ?? null;
+  const draftRedirectThreadId = draftRedirect?.threadId ?? null;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the per-window active chat tab synchronized with the current route target
+  useEffect(() => {
+    if (background) {
+      return;
+    }
+    const tabStore = useChatTabStore.getState();
+    if (draftId !== null && draftRedirectEnvironmentId !== null && draftRedirectThreadId !== null) {
+      const promotedRef: ScopedThreadRef = {
+        environmentId: draftRedirectEnvironmentId,
+        threadId: draftRedirectThreadId,
+      };
+      tabStore.promoteDraftInTabs(draftId, promotedRef);
+      tabStore.syncActiveTabToRoute({ kind: "server", threadRef: promotedRef });
+      return;
+    }
+    if (targetKind === "server" && serverEnvironmentId !== null && serverThreadId !== null) {
+      tabStore.syncActiveTabToRoute({
+        kind: "server",
+        threadRef: { environmentId: serverEnvironmentId, threadId: serverThreadId },
+      });
+    } else if (targetKind === "draft" && draftId !== null) {
+      tabStore.syncActiveTabToRoute({ kind: "draft", draftId });
+    }
+  }, [
+    background,
+    draftId,
+    draftRedirectEnvironmentId,
+    draftRedirectThreadId,
+    serverEnvironmentId,
+    serverThreadId,
+    targetKind,
+  ]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops, removes stale chat tabs, and navigates to the next tab or home once a server thread is confirmed missing
   useEffect(() => {
     if (target.kind !== "server" || !bootstrapComplete) {
       return;
@@ -178,9 +222,14 @@ export function ThreadRouteView({
     if (renderState === "missing") {
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
+      const { nextActiveTab } = useChatTabStore.getState().removeTabsForMissingTarget(target);
       // A navigation under way, such as archive opening the project's draft, is not replaced.
       if (!background && !navigating) {
-        void navigate({ to: "/", replace: true });
+        if (nextActiveTab) {
+          void navigateToThreadRouteTarget(navigate, nextActiveTab.target, { replace: true });
+        } else {
+          void navigate({ to: "/", replace: true });
+        }
       }
     }
   }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
@@ -264,9 +313,13 @@ export function ThreadRouteView({
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
       inert={background}
     >
-      <BackgroundThreadContext value={background}>
-        <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
-      </BackgroundThreadContext>
+      <ChatTabShortcuts activeRouteTarget={target} disabled={background} />
+      {background ? null : <ChatTabStrip activeRouteTarget={target} />}
+      <TimelineViewScopeContext value={activeTabId ?? ""}>
+        <BackgroundThreadContext value={background}>
+          <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
+        </BackgroundThreadContext>
+      </TimelineViewScopeContext>
       {background ? null : redirect}
     </SidebarInset>
   );
