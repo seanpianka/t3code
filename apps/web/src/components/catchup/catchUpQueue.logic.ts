@@ -1,3 +1,4 @@
+import type { ProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
@@ -11,6 +12,11 @@ import type {
   OrchestrationV2ThreadProjection,
   ThreadLinkedPullRequest,
 } from "@t3tools/contracts";
+
+import {
+  resolveSidebarProjectScopeKeys,
+  type SidebarProjectSnapshot,
+} from "~/sidebarProjectGrouping";
 
 export type CatchUpKind =
   | "approval"
@@ -54,7 +60,53 @@ export interface CatchUpQueueResult {
   readonly attentionCount: number;
   readonly recentSettledCount: number;
   readonly dismissedCount: number;
+  readonly hiddenByProjectScopeCount: number;
   readonly environmentOptions: ReadonlyArray<CatchUpEnvironmentOption>;
+}
+
+export interface ResolvedCatchUpSidebarProjectScope {
+  readonly scopedProjectKeys: ReadonlySet<string> | null;
+  readonly projectNames: readonly string[];
+  readonly scopedGroupCount: number;
+}
+
+export function resolveCatchUpSidebarProjectScope(input: {
+  readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
+  readonly sidebarProjectScopeKeys: ReadonlyArray<string>;
+  readonly settings?: ProjectGroupingSettings;
+  readonly canClearMissingScope?: boolean;
+}): ResolvedCatchUpSidebarProjectScope {
+  if (input.sidebarProjectScopeKeys.length === 0) {
+    return { scopedProjectKeys: null, projectNames: [], scopedGroupCount: 0 };
+  }
+  const archivedProjectKeys = new Set(
+    input.groups.filter((group) => group.archived).map((group) => group.projectKey),
+  );
+  const resolvedKeys = new Set(
+    resolveSidebarProjectScopeKeys({
+      groups: input.groups,
+      keys: input.sidebarProjectScopeKeys,
+      ...(input.settings !== undefined ? { settings: input.settings } : {}),
+      ...(input.canClearMissingScope !== undefined
+        ? { canClearMissingScope: input.canClearMissingScope }
+        : {}),
+    }).filter((key) => !archivedProjectKeys.has(key)),
+  );
+  const chosenProjectGroups = input.groups.filter(
+    (group) => !group.archived && resolvedKeys.has(group.projectKey),
+  );
+  if (chosenProjectGroups.length === 0) {
+    return { scopedProjectKeys: null, projectNames: [], scopedGroupCount: 0 };
+  }
+  return {
+    scopedProjectKeys: new Set(
+      chosenProjectGroups.flatMap((group) =>
+        group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+      ),
+    ),
+    projectNames: chosenProjectGroups.map((group) => group.displayName),
+    scopedGroupCount: chosenProjectGroups.length,
+  };
 }
 
 export interface CatchUpRecap {
@@ -74,6 +126,7 @@ export interface DeriveCatchUpQueueInput {
   readonly showDismissed: boolean;
   readonly localVisitedAtByKey: Readonly<Record<string, string>>;
   readonly dismissedByThreadKey: Readonly<Record<string, string>>;
+  readonly scopedProjectKeys?: ReadonlySet<string> | null;
   readonly resolveProjectName?: (thread: EnvironmentThreadShell) => string | null;
   readonly resolveEnvironmentName?: (environmentId: EnvironmentId) => string | null;
 }
@@ -291,13 +344,25 @@ function resolveRunDurationMs(thread: EnvironmentThreadShell): number | null {
   return endMs - startMs;
 }
 
+function matchesCatchUpMode(
+  mode: CatchUpMode,
+  item: { readonly needsAttention: boolean; readonly isUnread: boolean },
+): boolean {
+  if (mode === "attention") return item.needsAttention;
+  if (mode === "unread") return item.isUnread || item.needsAttention;
+  return true;
+}
+
 export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueueResult {
   const nowIso = new Date(input.nowMs).toISOString();
   const cutoffMs = resolveCatchUpWindowCutoffMs(input.timeWindow, input.nowMs);
+  const activeProjectScope =
+    input.scopedProjectKeys && input.scopedProjectKeys.size > 0 ? input.scopedProjectKeys : null;
   const candidates: CatchUpItem[] = [];
   let unreadCount = 0;
   let attentionCount = 0;
   let recentSettledCount = 0;
+  let hiddenByProjectScopeCount = 0;
 
   for (const thread of input.threads) {
     if (thread.deletedAt !== null || thread.archivedAt !== null) continue;
@@ -312,6 +377,22 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
     const dismissedIso = input.dismissedByThreadKey[key];
     const dismissedMs = parseIsoMs(dismissedIso);
     const isDismissed = dismissedMs !== null && classified.eventAtMs <= dismissedMs;
+
+    const matchesProjectScope =
+      activeProjectScope === null ||
+      activeProjectScope.has(`${thread.environmentId}:${thread.projectId}`);
+
+    if (!matchesProjectScope) {
+      if (
+        (cutoffMs === null || classified.eventAtMs >= cutoffMs) &&
+        matchesCatchUpMode(input.mode, classified) &&
+        (!isDismissed || input.showDismissed) &&
+        (input.environmentId === "all" || thread.environmentId === input.environmentId)
+      ) {
+        hiddenByProjectScopeCount += 1;
+      }
+      continue;
+    }
 
     if (!isDismissed && (classified.isUnread || classified.needsAttention)) {
       unreadCount += 1;
@@ -353,9 +434,7 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
 
   const modeMatching = candidates.filter((item) => {
     if (cutoffMs !== null && item.eventAtMs < cutoffMs) return false;
-    if (input.mode === "attention") return item.needsAttention;
-    if (input.mode === "unread") return item.isUnread || item.needsAttention;
-    return true;
+    return matchesCatchUpMode(input.mode, item);
   });
 
   const envCounts = new Map<EnvironmentId, { label: string; count: number }>();
@@ -405,6 +484,7 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
     attentionCount,
     recentSettledCount,
     dismissedCount,
+    hiddenByProjectScopeCount,
     environmentOptions,
   };
 }

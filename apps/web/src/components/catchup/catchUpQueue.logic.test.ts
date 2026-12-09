@@ -10,12 +10,15 @@ import type {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
+
 import {
   deriveCatchUpQueue,
   deriveThreadTabAttention,
   extractCatchUpRecap,
   formatCatchUpExcerpt,
   formatDurationCompact,
+  resolveCatchUpSidebarProjectScope,
 } from "./catchUpQueue.logic";
 
 const NOW_MS = Date.parse("2026-12-08T12:00:00.000Z");
@@ -453,5 +456,286 @@ describe("deriveThreadTabAttention", () => {
 
     expect(deriveThreadTabAttention(snoozedApproval, {})).toBe("attention");
     expect(deriveThreadTabAttention(snoozedUnread, {})).toBe("unread");
+  });
+});
+
+function makeProjectGroup(
+  overrides: Pick<SidebarProjectSnapshot, "projectKey" | "displayName" | "memberProjectRefs"> &
+    Partial<SidebarProjectSnapshot>,
+): SidebarProjectSnapshot {
+  return {
+    id: (overrides.memberProjectRefs[0]?.projectId ?? "proj-1") as ProjectId,
+    environmentId: (overrides.memberProjectRefs[0]?.environmentId ?? "env-mac") as EnvironmentId,
+    title: overrides.displayName,
+    cwd: `/workspace/${overrides.projectKey}`,
+    isScratch: false,
+    groupedProjectCount: overrides.memberProjectRefs.length,
+    environmentPresence: "local-only",
+    allRemoteMembersAreDesktopLocal: false,
+    allRemoteMembersAreWsl: false,
+    memberProjects: [],
+    remoteEnvironmentLabels: [],
+    pinned: false,
+    archived: false,
+    ...overrides,
+  } as unknown as SidebarProjectSnapshot;
+}
+
+describe("resolveCatchUpSidebarProjectScope", () => {
+  const singleGroup = makeProjectGroup({
+    projectKey: "repo:acme/web",
+    displayName: "web",
+    memberProjectRefs: [
+      { environmentId: "env-mac" as EnvironmentId, projectId: "proj-web" as ProjectId },
+    ],
+  });
+  const multiMachineGroup = makeProjectGroup({
+    projectKey: "repo:acme/t3code",
+    displayName: "t3code",
+    memberProjectRefs: [
+      { environmentId: "env-mac" as EnvironmentId, projectId: "proj-mac" as ProjectId },
+      { environmentId: "env-linux" as EnvironmentId, projectId: "proj-linux" as ProjectId },
+    ],
+  });
+  const archivedGroup = makeProjectGroup({
+    projectKey: "repo:acme/legacy",
+    displayName: "legacy",
+    archived: true,
+    memberProjectRefs: [
+      { environmentId: "env-mac" as EnvironmentId, projectId: "proj-legacy" as ProjectId },
+    ],
+  });
+
+  it("returns null scope when sidebarProjectScopeKeys is empty", () => {
+    expect(
+      resolveCatchUpSidebarProjectScope({
+        groups: [singleGroup, multiMachineGroup],
+        sidebarProjectScopeKeys: [],
+      }),
+    ).toEqual({
+      scopedProjectKeys: null,
+      projectNames: [],
+      scopedGroupCount: 0,
+    });
+  });
+
+  it("resolves a single non-archived project group", () => {
+    const resolved = resolveCatchUpSidebarProjectScope({
+      groups: [singleGroup, multiMachineGroup],
+      sidebarProjectScopeKeys: ["repo:acme/web"],
+    });
+
+    expect(resolved.scopedProjectKeys).toEqual(new Set(["env-mac:proj-web"]));
+    expect(resolved.projectNames).toEqual(["web"]);
+    expect(resolved.scopedGroupCount).toBe(1);
+  });
+
+  it("includes all memberProjectRefs for a multi-machine logical project group", () => {
+    const resolved = resolveCatchUpSidebarProjectScope({
+      groups: [singleGroup, multiMachineGroup],
+      sidebarProjectScopeKeys: ["repo:acme/t3code"],
+    });
+
+    expect(resolved.scopedProjectKeys).toEqual(
+      new Set(["env-mac:proj-mac", "env-linux:proj-linux"]),
+    );
+    expect(resolved.projectNames).toEqual(["t3code"]);
+    expect(resolved.scopedGroupCount).toBe(1);
+  });
+
+  it("ignores archived groups and falls back to null when only archived groups match", () => {
+    expect(
+      resolveCatchUpSidebarProjectScope({
+        groups: [singleGroup, archivedGroup],
+        sidebarProjectScopeKeys: ["repo:acme/legacy"],
+      }),
+    ).toEqual({
+      scopedProjectKeys: null,
+      projectNames: [],
+      scopedGroupCount: 0,
+    });
+
+    const mixed = resolveCatchUpSidebarProjectScope({
+      groups: [singleGroup, archivedGroup],
+      sidebarProjectScopeKeys: ["repo:acme/web", "repo:acme/legacy"],
+    });
+    expect(mixed.scopedProjectKeys).toEqual(new Set(["env-mac:proj-web"]));
+    expect(mixed.projectNames).toEqual(["web"]);
+    expect(mixed.scopedGroupCount).toBe(1);
+  });
+});
+
+describe("deriveCatchUpQueue project scoping", () => {
+  it("filters items, counts, and environmentOptions to scopedProjectKeys and counts hidden items matching active filters", () => {
+    const scopedMac = makeThread({
+      id: "t-scoped-mac",
+      environmentId: "env-mac" as EnvironmentId,
+      projectId: "proj-a" as ProjectId,
+      hasPendingApprovals: true,
+      updatedAt: "2026-12-08T11:58:00.000Z",
+    });
+    const scopedLinux = makeThread({
+      id: "t-scoped-linux",
+      environmentId: "env-linux" as EnvironmentId,
+      projectId: "proj-a-remote" as ProjectId,
+      settledOverride: "settled",
+      settledAt: "2026-12-08T11:56:00.000Z",
+      lastVisitedAt: "2026-12-08T11:40:00.000Z",
+    });
+    const scopedDismissed = makeThread({
+      id: "t-scoped-dismissed",
+      environmentId: "env-mac" as EnvironmentId,
+      projectId: "proj-a" as ProjectId,
+      latestRun: {
+        runId: "r-scoped-dismissed" as RunId,
+        status: "completed",
+        requestedAt: "2026-12-08T11:45:00.000Z",
+        startedAt: "2026-12-08T11:45:00.000Z",
+        completedAt: "2026-12-08T11:50:00.000Z",
+        assistantMessageId: null,
+      },
+    });
+    const otherMacAttention = makeThread({
+      id: "t-other-mac-attention",
+      environmentId: "env-mac" as EnvironmentId,
+      projectId: "proj-b" as ProjectId,
+      hasPendingApprovals: true,
+      updatedAt: "2026-12-08T11:57:00.000Z",
+    });
+    const otherLinuxUnread = makeThread({
+      id: "t-other-linux-unread",
+      environmentId: "env-linux" as EnvironmentId,
+      projectId: "proj-b" as ProjectId,
+      latestRun: {
+        runId: "r-other-linux" as RunId,
+        status: "completed",
+        requestedAt: "2026-12-08T11:45:00.000Z",
+        startedAt: "2026-12-08T11:45:00.000Z",
+        completedAt: "2026-12-08T11:52:00.000Z",
+        assistantMessageId: null,
+      },
+    });
+    const otherOldUnread = makeThread({
+      id: "t-other-old",
+      environmentId: "env-mac" as EnvironmentId,
+      projectId: "proj-b" as ProjectId,
+      latestRun: {
+        runId: "r-other-old" as RunId,
+        status: "completed",
+        requestedAt: "2026-12-08T08:00:00.000Z",
+        startedAt: "2026-12-08T08:00:00.000Z",
+        completedAt: "2026-12-08T08:10:00.000Z",
+        assistantMessageId: null,
+      },
+      lastVisitedAt: "2026-12-08T07:00:00.000Z",
+    });
+    const otherDismissed = makeThread({
+      id: "t-other-dismissed",
+      environmentId: "env-mac" as EnvironmentId,
+      projectId: "proj-b" as ProjectId,
+      latestRun: {
+        runId: "r-other-dismissed" as RunId,
+        status: "completed",
+        requestedAt: "2026-12-08T11:45:00.000Z",
+        startedAt: "2026-12-08T11:45:00.000Z",
+        completedAt: "2026-12-08T11:51:00.000Z",
+        assistantMessageId: null,
+      },
+    });
+
+    const threads = [
+      scopedMac,
+      scopedLinux,
+      scopedDismissed,
+      otherMacAttention,
+      otherLinuxUnread,
+      otherOldUnread,
+      otherDismissed,
+    ];
+    const dismissedByThreadKey = {
+      "env-mac:t-scoped-dismissed": "2026-12-08T11:50:00.000Z",
+      "env-mac:t-other-dismissed": "2026-12-08T11:51:00.000Z",
+    };
+    const scopedProjectKeys = new Set(["env-mac:proj-a", "env-linux:proj-a-remote"]);
+
+    const unreadScoped = deriveCatchUpQueue({
+      threads,
+      nowMs: NOW_MS,
+      mode: "unread",
+      timeWindow: "1h",
+      environmentId: "all",
+      showDismissed: false,
+      localVisitedAtByKey: {},
+      dismissedByThreadKey,
+      scopedProjectKeys,
+    });
+
+    expect(unreadScoped.items.map((item) => item.thread.id)).toEqual([
+      "t-scoped-mac",
+      "t-scoped-linux",
+    ]);
+    expect(unreadScoped.unreadCount).toBe(2);
+    expect(unreadScoped.attentionCount).toBe(1);
+    expect(unreadScoped.recentSettledCount).toBe(1);
+    expect(unreadScoped.dismissedCount).toBe(1);
+    expect(unreadScoped.environmentOptions.map((opt) => [opt.environmentId, opt.count])).toEqual([
+      ["env-linux", 1],
+      ["env-mac", 1],
+    ]);
+    // otherMacAttention + otherLinuxUnread pass 1h window + unread + not dismissed; otherOldUnread & otherDismissed do not
+    expect(unreadScoped.hiddenByProjectScopeCount).toBe(2);
+
+    const attentionMacScoped = deriveCatchUpQueue({
+      threads,
+      nowMs: NOW_MS,
+      mode: "attention",
+      timeWindow: "1h",
+      environmentId: "env-mac" as EnvironmentId,
+      showDismissed: false,
+      localVisitedAtByKey: {},
+      dismissedByThreadKey,
+      scopedProjectKeys,
+    });
+    expect(attentionMacScoped.items.map((item) => item.thread.id)).toEqual(["t-scoped-mac"]);
+    expect(attentionMacScoped.hiddenByProjectScopeCount).toBe(1);
+
+    const withDismissedScoped = deriveCatchUpQueue({
+      threads,
+      nowMs: NOW_MS,
+      mode: "unread",
+      timeWindow: "1h",
+      environmentId: "env-mac" as EnvironmentId,
+      showDismissed: true,
+      localVisitedAtByKey: {},
+      dismissedByThreadKey,
+      scopedProjectKeys,
+    });
+    expect(withDismissedScoped.items.map((item) => item.thread.id)).toEqual([
+      "t-scoped-mac",
+      "t-scoped-dismissed",
+    ]);
+    // otherMacAttention + otherDismissed on env-mac within 1h
+    expect(withDismissedScoped.hiddenByProjectScopeCount).toBe(2);
+  });
+
+  it("keeps global behavior and hiddenByProjectScopeCount 0 when scopedProjectKeys is omitted, null, or empty", () => {
+    const t1 = makeThread({ id: "t-1", projectId: "proj-a" as ProjectId });
+    const t2 = makeThread({ id: "t-2", projectId: "proj-b" as ProjectId });
+
+    for (const scopedProjectKeys of [undefined, null, new Set<string>()]) {
+      const result = deriveCatchUpQueue({
+        threads: [t1, t2],
+        nowMs: NOW_MS,
+        mode: "unread",
+        timeWindow: "all",
+        environmentId: "all",
+        showDismissed: false,
+        localVisitedAtByKey: {},
+        dismissedByThreadKey: {},
+        ...(scopedProjectKeys !== undefined ? { scopedProjectKeys } : {}),
+      });
+      expect(result.items).toHaveLength(2);
+      expect(result.hiddenByProjectScopeCount).toBe(0);
+    }
   });
 });

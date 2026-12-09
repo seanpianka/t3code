@@ -29,6 +29,7 @@ export interface BuildApprovalQueueInput {
   readonly allThreads: ReadonlyArray<EnvironmentThreadShell>;
   readonly environmentId: EnvironmentId | "all";
   readonly sort: ApprovalQueueSort;
+  readonly scopedProjectKeys?: ReadonlySet<string> | null;
   readonly resolveProjectName?: (thread: EnvironmentThreadShell) => string | null;
   readonly resolveEnvironmentName?: (environmentId: EnvironmentId) => string | null;
 }
@@ -42,6 +43,8 @@ export interface ApprovalQueueEnvironmentOption {
 export interface ApprovalQueueResult {
   readonly entries: ReadonlyArray<ApprovalQueueEntry>;
   readonly totalCount: number;
+  readonly scopedCount: number;
+  readonly hiddenByProjectScopeCount: number;
   readonly environmentOptions: ReadonlyArray<ApprovalQueueEnvironmentOption>;
 }
 
@@ -69,12 +72,28 @@ export function buildApprovalQueue(input: BuildApprovalQueueInput): ApprovalQueu
       thread,
     ]),
   );
+  const activeProjectScope =
+    input.scopedProjectKeys && input.scopedProjectKeys.size > 0 ? input.scopedProjectKeys : null;
 
-  const allEntries: ApprovalQueueEntry[] = [];
+  const scopedEntries: ApprovalQueueEntry[] = [];
   const envCounts = new Map<EnvironmentId, { label: string; count: number }>();
+  let totalCount = 0;
+  let hiddenByProjectScopeCount = 0;
 
   for (const { thread, approval } of input.rawApprovals) {
     if (thread.deletedAt !== null || thread.archivedAt !== null) continue;
+    totalCount += 1;
+
+    const matchesProjectScope =
+      activeProjectScope === null ||
+      activeProjectScope.has(`${thread.environmentId}:${thread.projectId}`);
+    if (!matchesProjectScope) {
+      if (input.environmentId === "all" || thread.environmentId === input.environmentId) {
+        hiddenByProjectScopeCount += 1;
+      }
+      continue;
+    }
+
     const threadRef = scopeThreadRef(thread.environmentId, thread.id);
     const key = scopedThreadKey(threadRef);
     const parentRef: ScopedThreadRef | null = thread.delegatedFrom
@@ -96,7 +115,7 @@ export function buildApprovalQueue(input: BuildApprovalQueueInput): ApprovalQueu
       });
     }
 
-    allEntries.push({
+    scopedEntries.push({
       id: `${key}:${approval.requestId}`,
       threadKey: key,
       thread,
@@ -111,7 +130,7 @@ export function buildApprovalQueue(input: BuildApprovalQueueInput): ApprovalQueu
     });
   }
 
-  const filtered = allEntries
+  const filtered = scopedEntries
     .filter(
       (entry) =>
         input.environmentId === "all" || entry.thread.environmentId === input.environmentId,
@@ -134,7 +153,9 @@ export function buildApprovalQueue(input: BuildApprovalQueueInput): ApprovalQueu
 
   return {
     entries: filtered,
-    totalCount: allEntries.length,
+    totalCount,
+    scopedCount: scopedEntries.length,
+    hiddenByProjectScopeCount,
     environmentOptions,
   };
 }

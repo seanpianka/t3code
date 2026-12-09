@@ -169,4 +169,144 @@ describe("approvalQueue.logic", () => {
     expect(result.totalCount).toBe(2);
     expect(result.entries.map((entry) => entry.approval.requestId)).toEqual(["req-1"]);
   });
+
+  it("filters entries and environmentOptions by scopedProjectKeys, keeps totalCount global, and computes scopedCount and hiddenByProjectScopeCount", () => {
+    const scopedMac = makeThread({
+      id: "t-scoped-mac",
+      environmentId: "env-mac" as EnvironmentId,
+      projectId: "proj-a" as ProjectId,
+      hasPendingApprovals: true,
+    });
+    const scopedLinux = makeThread({
+      id: "t-scoped-linux",
+      environmentId: "env-linux" as EnvironmentId,
+      projectId: "proj-a-remote" as ProjectId,
+      hasPendingApprovals: true,
+    });
+    const otherMac = makeThread({
+      id: "t-other-mac",
+      environmentId: "env-mac" as EnvironmentId,
+      projectId: "proj-b" as ProjectId,
+      hasPendingApprovals: true,
+    });
+    const otherLinux = makeThread({
+      id: "t-other-linux",
+      environmentId: "env-linux" as EnvironmentId,
+      projectId: "proj-b" as ProjectId,
+      hasPendingApprovals: true,
+    });
+    const archivedOther = makeThread({
+      id: "t-archived-other",
+      environmentId: "env-mac" as EnvironmentId,
+      projectId: "proj-b" as ProjectId,
+      hasPendingApprovals: true,
+      archivedAt: "2026-12-08T12:00:00.000Z",
+    });
+
+    const rawApprovals = [
+      {
+        thread: scopedMac,
+        approval: makeApproval({
+          requestId: "req-scoped-mac",
+          createdAt: "2026-12-08T12:01:00.000Z",
+        }),
+      },
+      {
+        thread: scopedLinux,
+        approval: makeApproval({
+          requestId: "req-scoped-linux",
+          createdAt: "2026-12-08T12:02:00.000Z",
+        }),
+      },
+      {
+        thread: otherMac,
+        approval: makeApproval({
+          requestId: "req-other-mac",
+          createdAt: "2026-12-08T12:03:00.000Z",
+        }),
+      },
+      {
+        thread: otherLinux,
+        approval: makeApproval({
+          requestId: "req-other-linux",
+          createdAt: "2026-12-08T12:04:00.000Z",
+        }),
+      },
+      {
+        thread: archivedOther,
+        approval: makeApproval({
+          requestId: "req-archived",
+          createdAt: "2026-12-08T12:05:00.000Z",
+        }),
+      },
+    ];
+    const allThreads = [scopedMac, scopedLinux, otherMac, otherLinux, archivedOther];
+    const scopedProjectKeys = new Set(["env-mac:proj-a", "env-linux:proj-a-remote"]);
+
+    const allEnvs = buildApprovalQueue({
+      rawApprovals,
+      allThreads,
+      environmentId: "all",
+      sort: "oldest",
+      scopedProjectKeys,
+    });
+    expect(allEnvs.entries.map((entry) => entry.approval.requestId)).toEqual([
+      "req-scoped-mac",
+      "req-scoped-linux",
+    ]);
+    expect(allEnvs.totalCount).toBe(4);
+    expect(allEnvs.scopedCount).toBe(2);
+    expect(allEnvs.hiddenByProjectScopeCount).toBe(2);
+    expect(allEnvs.environmentOptions.map((opt) => [opt.environmentId, opt.count])).toEqual([
+      ["env-linux", 1],
+      ["env-mac", 1],
+    ]);
+
+    const macOnly = buildApprovalQueue({
+      rawApprovals,
+      allThreads,
+      environmentId: "env-mac" as EnvironmentId,
+      sort: "oldest",
+      scopedProjectKeys,
+    });
+    expect(macOnly.entries.map((entry) => entry.approval.requestId)).toEqual(["req-scoped-mac"]);
+    expect(macOnly.totalCount).toBe(4);
+    expect(macOnly.scopedCount).toBe(2);
+    expect(macOnly.hiddenByProjectScopeCount).toBe(1);
+    expect(macOnly.environmentOptions.map((opt) => [opt.environmentId, opt.count])).toEqual([
+      ["env-linux", 1],
+      ["env-mac", 1],
+    ]);
+  });
+
+  it("sets hiddenByProjectScopeCount to 0 and scopedCount equal to totalCount when scopedProjectKeys is omitted, null, or empty", () => {
+    const t1 = makeThread({
+      id: "t-1",
+      projectId: "proj-a" as ProjectId,
+      hasPendingApprovals: true,
+    });
+    const t2 = makeThread({
+      id: "t-2",
+      projectId: "proj-b" as ProjectId,
+      hasPendingApprovals: true,
+    });
+    const rawApprovals = [
+      { thread: t1, approval: makeApproval({ requestId: "req-1" }) },
+      { thread: t2, approval: makeApproval({ requestId: "req-2" }) },
+    ];
+
+    for (const scopedProjectKeys of [undefined, null, new Set<string>()]) {
+      const result = buildApprovalQueue({
+        rawApprovals,
+        allThreads: [t1, t2],
+        environmentId: "all",
+        sort: "oldest",
+        ...(scopedProjectKeys !== undefined ? { scopedProjectKeys } : {}),
+      });
+      expect(result.entries).toHaveLength(2);
+      expect(result.totalCount).toBe(2);
+      expect(result.scopedCount).toBe(2);
+      expect(result.hiddenByProjectScopeCount).toBe(0);
+    }
+  });
 });
