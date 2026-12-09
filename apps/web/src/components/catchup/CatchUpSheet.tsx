@@ -1126,6 +1126,7 @@ function CatchUpDockedRightPaneInner() {
         const rounded = Math.round(nextWidth);
         setDragWidth(rounded);
         wrapper?.style.setProperty("--catch-up-right-pane-width", `${rounded}px`);
+        document.documentElement.style.setProperty("--catch-up-right-pane-width", `${rounded}px`);
         return rounded;
       },
       finish(finalWidth, moved) {
@@ -1133,16 +1134,20 @@ function CatchUpDockedRightPaneInner() {
           setRightPaneWidth(finalWidth);
         } else {
           wrapper?.style.setProperty("--catch-up-right-pane-width", `${startWidth}px`);
+          document.documentElement.style.setProperty(
+            "--catch-up-right-pane-width",
+            `${startWidth}px`,
+          );
         }
       },
       cleanup(committed) {
         setDragWidth(null);
         if (!committed) {
           const state = useCatchUpStore.getState();
-          wrapper?.style.setProperty(
-            "--catch-up-right-pane-width",
-            state.open && state.dockPlacement === "right" ? `${startWidth}px` : "0px",
-          );
+          const resetWidth =
+            state.open && state.dockPlacement === "right" ? `${startWidth}px` : "0px";
+          wrapper?.style.setProperty("--catch-up-right-pane-width", resetWidth);
+          document.documentElement.style.setProperty("--catch-up-right-pane-width", resetWidth);
         }
       },
     };

@@ -3,6 +3,7 @@ import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import {
   useEffect,
+  useLayoutEffect,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -474,13 +475,26 @@ export function AppSidebarLayout({
       ? { "--workspace-controls-left": MACOS_TRAFFIC_LIGHTS_LEFT_INSET }
       : {}
   ) as CSSProperties;
+  const catchUpRightPaneInset =
+    catchUpOpen && catchUpDockPlacement === "right" && isDesktopViewport
+      ? `${catchUpRightPaneWidth}px`
+      : "0px";
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the docked Catch-Up right-pane width onto :root so portaled Toast.Viewport stays clear of the pane
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty(
+      "--catch-up-right-pane-width",
+      catchUpRightPaneInset,
+    );
+    return () => {
+      document.documentElement.style.setProperty("--catch-up-right-pane-width", "0px");
+    };
+  }, [catchUpRightPaneInset]);
+
   const sidebarProviderStyle = {
     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
-    "--catch-up-right-pane-width":
-      catchUpOpen && catchUpDockPlacement === "right" && isDesktopViewport
-        ? `${catchUpRightPaneWidth}px`
-        : "0px",
+    "--catch-up-right-pane-width": catchUpRightPaneInset,
     ...windowControlsInsetStyle,
   } as CSSProperties;
 

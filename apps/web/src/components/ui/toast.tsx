@@ -611,7 +611,7 @@ function Toasts({ position }: { position: ToastPosition }) {
           "data-[position*=top]:top-[calc(var(--toast-inset)+var(--toast-header-offset))]",
           "data-[position*=bottom]:bottom-(--toast-inset)",
           "data-[position*=left]:left-(--toast-inset)",
-          "data-[position*=right]:right-(--toast-inset)",
+          "data-[position*=right]:right-[calc(var(--toast-inset)+var(--catch-up-right-pane-width,0px))] data-[position*=right]:w-[calc(100%-var(--toast-inset)*2-var(--catch-up-right-pane-width,0px))]",
           "data-[position*=center]:-translate-x-1/2 data-[position*=center]:left-1/2",
         )}
         data-position={position}

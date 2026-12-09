@@ -419,6 +419,9 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       '[data-slot="sidebar-wrapper"]',
     )!;
     expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("0px");
+    expect(document.documentElement.style.getPropertyValue("--catch-up-right-pane-width")).toBe(
+      "0px",
+    );
 
     await act(() => {
       useCatchUpStore.getState().openCatchUp();
@@ -427,6 +430,9 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     await vi.waitFor(() => {
       expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
       expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("420px");
+      expect(document.documentElement.style.getPropertyValue("--catch-up-right-pane-width")).toBe(
+        "420px",
+      );
     });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
 
