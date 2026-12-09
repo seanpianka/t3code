@@ -6789,9 +6789,6 @@
   "641da20a65c0e777": "Geschlossenen Tab wieder öffnen",
   "77e088ca747bb79e": "Nächster Tab",
   "75965b85fbf0a894": "Vorheriger Tab",
-  "7ab331cd185a00fa": ["Fenster auf Umgebung beschränken: ", ["environment"]],
-  "7b7455db17bb3138": "Fensterbereich zurücksetzen",
-  "1c9ad0af4abc5191": [["environment"], " in neuem Fenster öffnen"],
   "534ca1f3a56c84db": "Einstellungen öffnen",
   "61baf378ec5ec79b": "Projekt loslösen",
   "518bcedca1107e81": "Projekt anheften",
@@ -8012,10 +8009,6 @@
   "90ed733a01d81862": ["Keine aktiven Threads in ", ["project"]],
   "88ebc386a522f422": "Noch keine Threads in diesen Projekten",
   "cbe7b2d6bc34a814": ["Noch keine Threads in ", ["project"]],
-  "0fde1adc1131cacc": "Keine aktiven Threads in diesen Umgebungen",
-  "da35e3424443713f": "Keine aktiven Threads in dieser Umgebung",
-  "ea1edcdc36fe9e01": "Noch keine Threads in diesen Umgebungen",
-  "809d6a876241cce1": "Noch keine Threads in dieser Umgebung",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -8037,7 +8030,6 @@
   "08ff4b5e32bc46b8": "Keine passenden Projekte.",
   "6392f9e0f61ae70c": "Noch keine Projekte",
   "19df05d390e2c3ae": "Alle Projekte anzeigen",
-  "067beea7d8f6e2c9": "Alle Umgebungen anzeigen",
   "84fa7d3765db7e84": "Noch keine Threads",
   "57f6a7a84e965183": [
     [
@@ -18293,6 +18285,7 @@
   "f1e5c1be1ac92361": "Genehmigen",
   "fcb5f3c4d4753326": "Über diese Verbindung lassen sich keine Befehle genehmigen. Verwende einen Client, der das Terminal verwenden darf.",
   "8e312c92e9aaa529": "Wähle ein Projekt, um Name, Symbol, Checkouts und Aktionen zu verwalten.",
+  "067beea7d8f6e2c9": "Alle Umgebungen anzeigen",
   "eb576a5feda7b535": "Öffnen",
   "e134599f9e75ef5e": "Farbton der Akzentfarbe",
   "340fc68974240080": "Eigene Akzentfarbe als Hex-Wert",
@@ -21721,7 +21714,6 @@
   ],
   "edb38fdc9f7c97fa": "Nicht gesendeter Entwurf",
   "90a349d827d1dcf5": "Entwurf verwerfen",
-  "8d47b0931ba49de4": ["Umgebungen: ", ["environments"]],
   "849be05c37ee95a4": "Ordner ablegen erfordert die Desktop-App",
   "02851d34961b46f1": "Browser geben keine Ordnerpfade weiter. Verwende „Projekt hinzufügen“, um einen Ordner zu wählen.",
   "559c03ba240f117f": "Der Server dieses Computers ist noch nicht verbunden",

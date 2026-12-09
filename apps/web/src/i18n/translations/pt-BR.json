@@ -6722,9 +6722,6 @@
   "641da20a65c0e777": "Reabrir aba fechada",
   "77e088ca747bb79e": "Próxima aba",
   "75965b85fbf0a894": "Aba anterior",
-  "7ab331cd185a00fa": ["Limitar janela ao ambiente: ", ["environment"]],
-  "7b7455db17bb3138": "Redefinir escopo da janela",
-  "1c9ad0af4abc5191": ["Abrir ", ["environment"], " em nova janela"],
   "534ca1f3a56c84db": "Abrir configurações",
   "61baf378ec5ec79b": "Desafixar projeto",
   "518bcedca1107e81": "Fixar projeto",
@@ -7950,10 +7947,6 @@
   "90ed733a01d81862": ["Nenhuma thread ativa em ", ["project"]],
   "88ebc386a522f422": "Ainda não há threads nestes projetos",
   "cbe7b2d6bc34a814": ["Ainda não há threads em ", ["project"]],
-  "0fde1adc1131cacc": "Nenhuma thread ativa nestes ambientes",
-  "da35e3424443713f": "Nenhuma thread ativa neste ambiente",
-  "ea1edcdc36fe9e01": "Ainda não há threads nestes ambientes",
-  "809d6a876241cce1": "Ainda não há threads neste ambiente",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -7975,7 +7968,6 @@
   "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
   "6392f9e0f61ae70c": "Nenhum projeto ainda",
   "19df05d390e2c3ae": "Mostrar todos os projetos",
-  "067beea7d8f6e2c9": "Mostrar todos os ambientes",
   "84fa7d3765db7e84": "Nenhuma thread ainda",
   "57f6a7a84e965183": [
     [
@@ -18243,6 +18235,7 @@
   "f1e5c1be1ac92361": "Aprovar",
   "fcb5f3c4d4753326": "Esta conexão não pode aprovar comandos. Use um cliente que possa usar o terminal.",
   "8e312c92e9aaa529": "Escolha um projeto para gerenciar o nome, o ícone, os checkouts e as ações dele.",
+  "067beea7d8f6e2c9": "Mostrar todos os ambientes",
   "eb576a5feda7b535": "Abrir",
   "e134599f9e75ef5e": "Matiz da cor de destaque",
   "340fc68974240080": "Cor de destaque hexadecimal personalizada",
@@ -21660,7 +21653,6 @@
   ],
   "edb38fdc9f7c97fa": "Rascunho não enviado",
   "90a349d827d1dcf5": "Descartar rascunho",
-  "8d47b0931ba49de4": ["Ambientes: ", ["environments"]],
   "849be05c37ee95a4": "Soltar pastas exige o app desktop",
   "02851d34961b46f1": "Os navegadores não compartilham caminhos de pastas. Use Adicionar projeto para escolher uma pasta.",
   "559c03ba240f117f": "O servidor deste computador ainda não está conectado",

@@ -6763,9 +6763,6 @@
   "641da20a65c0e777": "Rouvrir l’onglet fermé",
   "77e088ca747bb79e": "Onglet suivant",
   "75965b85fbf0a894": "Onglet précédent",
-  "7ab331cd185a00fa": ["Limiter la fenêtre à l’environnement : ", ["environment"]],
-  "7b7455db17bb3138": "Réinitialiser le périmètre de la fenêtre",
-  "1c9ad0af4abc5191": ["Ouvrir ", ["environment"], " dans une nouvelle fenêtre"],
   "534ca1f3a56c84db": "Ouvrir les paramètres",
   "61baf378ec5ec79b": "Désépingler le projet",
   "518bcedca1107e81": "Épingler le projet",
@@ -7997,10 +7994,6 @@
   "90ed733a01d81862": ["Aucun fil actif dans ", ["project"]],
   "88ebc386a522f422": "Pas encore de fil dans ces projets",
   "cbe7b2d6bc34a814": ["Pas encore de fil dans ", ["project"]],
-  "0fde1adc1131cacc": "Aucun fil actif dans ces environnements",
-  "da35e3424443713f": "Aucun fil actif dans cet environnement",
-  "ea1edcdc36fe9e01": "Pas encore de fil dans ces environnements",
-  "809d6a876241cce1": "Pas encore de fil dans cet environnement",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -8022,7 +8015,6 @@
   "08ff4b5e32bc46b8": "Aucun projet correspondant.",
   "6392f9e0f61ae70c": "Pas encore de projet",
   "19df05d390e2c3ae": "Afficher tous les projets",
-  "067beea7d8f6e2c9": "Afficher tous les environnements",
   "84fa7d3765db7e84": "Aucun fil pour l’instant",
   "57f6a7a84e965183": [
     [
@@ -18295,6 +18287,7 @@
   "f1e5c1be1ac92361": "Approuver",
   "fcb5f3c4d4753326": "Cette connexion ne peut pas approuver de commandes. Utilisez un client qui peut utiliser le terminal.",
   "8e312c92e9aaa529": "Choisissez un projet pour gérer son nom, son icône, ses checkouts et ses actions.",
+  "067beea7d8f6e2c9": "Afficher tous les environnements",
   "eb576a5feda7b535": "Ouvrir",
   "e134599f9e75ef5e": "Teinte de la couleur d’accent",
   "340fc68974240080": "Couleur d’accent hexadécimale personnalisée",
@@ -21752,7 +21745,6 @@
   ],
   "edb38fdc9f7c97fa": "Brouillon non envoyé",
   "90a349d827d1dcf5": "Abandonner le brouillon",
-  "8d47b0931ba49de4": ["Environnements : ", ["environments"]],
   "849be05c37ee95a4": "Déposer des dossiers nécessite l’app de bureau",
   "02851d34961b46f1": "Les navigateurs ne partagent pas les chemins des dossiers. Utilisez Ajouter un projet pour choisir un dossier.",
   "559c03ba240f117f": "Le serveur de cet ordinateur n’est pas encore connecté",

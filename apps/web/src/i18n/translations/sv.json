@@ -6659,9 +6659,6 @@
   "641da20a65c0e777": "Öppna stängd flik igen",
   "77e088ca747bb79e": "Nästa flik",
   "75965b85fbf0a894": "Föregående flik",
-  "7ab331cd185a00fa": ["Begränsa fönster till miljö: ", ["environment"]],
-  "7b7455db17bb3138": "Återställ fönsteromfång",
-  "1c9ad0af4abc5191": ["Öppna ", ["environment"], " i nytt fönster"],
   "534ca1f3a56c84db": "Öppna inställningar",
   "61baf378ec5ec79b": "Lossa projekt",
   "518bcedca1107e81": "Fäst projekt",
@@ -7888,10 +7885,6 @@
   "90ed733a01d81862": ["Inga aktiva trådar i ", ["project"]],
   "88ebc386a522f422": "Inga trådar i de här projekten än",
   "cbe7b2d6bc34a814": ["Inga trådar i ", ["project"], " än"],
-  "0fde1adc1131cacc": "Inga aktiva trådar i de här miljöerna",
-  "da35e3424443713f": "Inga aktiva trådar i den här miljön",
-  "ea1edcdc36fe9e01": "Inga trådar i de här miljöerna än",
-  "809d6a876241cce1": "Inga trådar i den här miljön än",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -7913,7 +7906,6 @@
   "08ff4b5e32bc46b8": "Inga matchande projekt.",
   "6392f9e0f61ae70c": "Inga projekt än",
   "19df05d390e2c3ae": "Visa alla projekt",
-  "067beea7d8f6e2c9": "Visa alla miljöer",
   "84fa7d3765db7e84": "Inga trådar än",
   "57f6a7a84e965183": [
     [
@@ -18109,6 +18101,7 @@
   "f1e5c1be1ac92361": "Godkänn",
   "fcb5f3c4d4753326": "Den här anslutningen kan inte godkänna kommandon. Använd en klient som får använda terminalen.",
   "8e312c92e9aaa529": "Välj ett projekt för att hantera dess namn, ikon, utcheckningar och åtgärder.",
+  "067beea7d8f6e2c9": "Visa alla miljöer",
   "eb576a5feda7b535": "Öppna",
   "e134599f9e75ef5e": "Accentfärgens nyans",
   "340fc68974240080": "Anpassad hexadecimal accentfärg",
@@ -21529,7 +21522,6 @@
   ],
   "edb38fdc9f7c97fa": "Ej skickat utkast",
   "90a349d827d1dcf5": "Kasta utkast",
-  "8d47b0931ba49de4": ["Miljöer: ", ["environments"]],
   "849be05c37ee95a4": "Att släppa mappar kräver skrivbordsappen",
   "02851d34961b46f1": "Webbläsare delar inte mappsökvägar. Använd Lägg till projekt för att välja en mapp.",
   "559c03ba240f117f": "Datorns server är inte ansluten än",

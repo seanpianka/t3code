@@ -6586,9 +6586,6 @@
   "641da20a65c0e777": "Reopen closed tab",
   "77e088ca747bb79e": "Next tab",
   "75965b85fbf0a894": "Previous tab",
-  "7ab331cd185a00fa": ["Scope window to environment: ", ["environment"]],
-  "7b7455db17bb3138": "Reset window scope",
-  "1c9ad0af4abc5191": ["Open ", ["environment"], " in new window"],
   "534ca1f3a56c84db": "Open settings",
   "61baf378ec5ec79b": "Unpin project",
   "518bcedca1107e81": "Pin project",
@@ -7811,10 +7808,6 @@
   "90ed733a01d81862": ["No active threads in ", ["project"]],
   "88ebc386a522f422": "No threads in these projects yet",
   "cbe7b2d6bc34a814": ["No threads in ", ["project"], " yet"],
-  "0fde1adc1131cacc": "No active threads in these environments",
-  "da35e3424443713f": "No active threads in this environment",
-  "ea1edcdc36fe9e01": "No threads in these environments yet",
-  "809d6a876241cce1": "No threads in this environment yet",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -7836,7 +7829,6 @@
   "08ff4b5e32bc46b8": "No matching projects.",
   "6392f9e0f61ae70c": "No projects yet",
   "19df05d390e2c3ae": "Show all projects",
-  "067beea7d8f6e2c9": "Show all environments",
   "84fa7d3765db7e84": "No threads yet",
   "57f6a7a84e965183": [
     [
@@ -17994,6 +17986,7 @@
   "f1e5c1be1ac92361": "Approve",
   "fcb5f3c4d4753326": "This connection cannot approve commands. Use a client that can use the terminal.",
   "8e312c92e9aaa529": "Choose a project to manage its name, icon, checkouts and actions.",
+  "067beea7d8f6e2c9": "Show all environments",
   "eb576a5feda7b535": "Open",
   "e134599f9e75ef5e": "Accent color hue",
   "340fc68974240080": "Custom hex accent color",
@@ -21378,7 +21371,6 @@
   ],
   "edb38fdc9f7c97fa": "Unsent draft",
   "90a349d827d1dcf5": "Discard draft",
-  "8d47b0931ba49de4": ["Environments: ", ["environments"]],
   "849be05c37ee95a4": "Dropping folders needs the desktop app",
   "02851d34961b46f1": "Browsers do not share folder paths. Use Add project to choose a folder.",
   "559c03ba240f117f": "This computer's server is not connected yet",

@@ -18,7 +18,6 @@ import { CatchUpButton } from "../catchup/CatchUpButton";
 
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
-  environmentScope?: ReactNode;
   projectScope: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
@@ -37,7 +36,6 @@ export interface SidebarThreadHeaderProps {
 
 export function SidebarThreadHeader({
   hasProjects,
-  environmentScope,
   projectScope,
   onNewThread,
   newThreadDisabled,
@@ -131,7 +129,6 @@ export function SidebarThreadHeader({
       </div>
       <div className="flex shrink-0 items-center">
         <CatchUpButton />
-        {environmentScope}
         {hasProjects ? projectScope : null}
         <SidebarHeaderIconButton
           label={gt`New thread`}

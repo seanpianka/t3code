@@ -7450,9 +7450,6 @@
   "641da20a65c0e777": "Otwórz ponownie zamkniętą kartę",
   "77e088ca747bb79e": "Następna karta",
   "75965b85fbf0a894": "Poprzednia karta",
-  "7ab331cd185a00fa": ["Ogranicz okno do środowiska: ", ["environment"]],
-  "7b7455db17bb3138": "Resetuj zakres okna",
-  "1c9ad0af4abc5191": ["Otwórz ", ["environment"], " w nowym oknie"],
   "534ca1f3a56c84db": "Otwórz ustawienia",
   "61baf378ec5ec79b": "Odepnij projekt",
   "518bcedca1107e81": "Przypnij projekt",
@@ -8722,10 +8719,6 @@
   "90ed733a01d81862": ["Brak aktywnych wątków w ", ["project"]],
   "88ebc386a522f422": "Nie ma jeszcze wątków w tych projektach",
   "cbe7b2d6bc34a814": ["Nie ma jeszcze wątków w ", ["project"]],
-  "0fde1adc1131cacc": "Brak aktywnych wątków w tych środowiskach",
-  "da35e3424443713f": "Brak aktywnych wątków w tym środowisku",
-  "ea1edcdc36fe9e01": "Nie ma jeszcze wątków w tych środowiskach",
-  "809d6a876241cce1": "Nie ma jeszcze wątków w tym środowisku",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -8749,7 +8742,6 @@
   "08ff4b5e32bc46b8": "Brak pasujących projektów.",
   "6392f9e0f61ae70c": "Nie ma jeszcze projektów",
   "19df05d390e2c3ae": "Pokaż wszystkie projekty",
-  "067beea7d8f6e2c9": "Pokaż wszystkie środowiska",
   "84fa7d3765db7e84": "Nie ma jeszcze wątków",
   "57f6a7a84e965183": [
     [
@@ -19635,6 +19627,7 @@
   "f1e5c1be1ac92361": "Zatwierdź",
   "fcb5f3c4d4753326": "To połączenie nie może zatwierdzać poleceń. Użyj klienta, który może korzystać z terminala.",
   "8e312c92e9aaa529": "Wybierz projekt, aby zarządzać jego nazwą, ikoną, checkoutami i akcjami.",
+  "067beea7d8f6e2c9": "Pokaż wszystkie środowiska",
   "eb576a5feda7b535": "Otwórz",
   "e134599f9e75ef5e": "Odcień koloru akcentu",
   "340fc68974240080": "Niestandardowy kolor akcentu (hex)",
@@ -23162,7 +23155,6 @@
   ],
   "edb38fdc9f7c97fa": "Niewysłany szkic",
   "90a349d827d1dcf5": "Odrzuć szkic",
-  "8d47b0931ba49de4": ["Środowiska: ", ["environments"]],
   "849be05c37ee95a4": "Przeciąganie folderów wymaga aplikacji desktopowej",
   "02851d34961b46f1": "Przeglądarki nie współdzielą ścieżek folderów. Użyj Dodaj projekt, aby wybrać folder.",
   "559c03ba240f117f": "Serwer tego komputera nie jest jeszcze połączony",

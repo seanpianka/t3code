@@ -6715,9 +6715,6 @@
   "641da20a65c0e777": "Volver a abrir pestaña cerrada",
   "77e088ca747bb79e": "Pestaña siguiente",
   "75965b85fbf0a894": "Pestaña anterior",
-  "7ab331cd185a00fa": ["Limitar ventana al entorno: ", ["environment"]],
-  "7b7455db17bb3138": "Restablecer ámbito de la ventana",
-  "1c9ad0af4abc5191": ["Abrir ", ["environment"], " en una ventana nueva"],
   "534ca1f3a56c84db": "Abrir ajustes",
   "61baf378ec5ec79b": "Desfijar proyecto",
   "518bcedca1107e81": "Fijar proyecto",
@@ -7950,10 +7947,6 @@
   "90ed733a01d81862": ["No hay hilos activos en ", ["project"]],
   "88ebc386a522f422": "Aún no hay hilos en estos proyectos",
   "cbe7b2d6bc34a814": ["Aún no hay hilos en ", ["project"]],
-  "0fde1adc1131cacc": "No hay hilos activos en estos entornos",
-  "da35e3424443713f": "No hay hilos activos en este entorno",
-  "ea1edcdc36fe9e01": "Aún no hay hilos en estos entornos",
-  "809d6a876241cce1": "Aún no hay hilos en este entorno",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -7975,7 +7968,6 @@
   "08ff4b5e32bc46b8": "No hay proyectos que coincidan.",
   "6392f9e0f61ae70c": "Aún no hay proyectos",
   "19df05d390e2c3ae": "Mostrar todos los proyectos",
-  "067beea7d8f6e2c9": "Mostrar todos los entornos",
   "84fa7d3765db7e84": "Aún no hay hilos",
   "57f6a7a84e965183": [
     [
@@ -18205,6 +18197,7 @@
   "f1e5c1be1ac92361": "Aprobar",
   "fcb5f3c4d4753326": "Esta conexión no puede aprobar comandos. Usa un cliente que pueda usar el terminal.",
   "8e312c92e9aaa529": "Elige un proyecto para gestionar su nombre, icono, checkouts y acciones.",
+  "067beea7d8f6e2c9": "Mostrar todos los entornos",
   "eb576a5feda7b535": "Abrir",
   "e134599f9e75ef5e": "Tono del color de acento",
   "340fc68974240080": "Color de acento hexadecimal personalizado",
@@ -21632,7 +21625,6 @@
   ],
   "edb38fdc9f7c97fa": "Borrador sin enviar",
   "90a349d827d1dcf5": "Descartar borrador",
-  "8d47b0931ba49de4": ["Entornos: ", ["environments"]],
   "849be05c37ee95a4": "Para soltar carpetas se necesita la app de escritorio",
   "02851d34961b46f1": "Los navegadores no comparten las rutas de las carpetas. Usa Añadir proyecto para elegir una carpeta.",
   "559c03ba240f117f": "El servidor de este equipo aún no está conectado",
