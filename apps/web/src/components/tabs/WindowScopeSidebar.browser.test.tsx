@@ -1,4 +1,4 @@
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { DEFAULT_CLIENT_SETTINGS, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
@@ -173,9 +173,10 @@ it("isolates threads, drafts, project picker, and search by window environment s
     routeThreadRef: null,
   });
 
+  const routeReveal = { observedKey: null as string | null, pendingKey: null as string | null };
   await using screen = await render(
     <SidebarProvider>
-      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      <Sidebar routeReveal={routeReveal} />
     </SidebarProvider>,
   );
 
@@ -218,6 +219,26 @@ it("isolates threads, drafts, project picker, and search by window environment s
   });
   expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([]);
   expect(window.localStorage.getItem(PERSISTED_STATE_KEY)).toBe(baselineLocalUiState);
+
+  // Viewing a chat tab from an out-of-scope environment/project preserves the window's saved filters.
+  vi.mocked(useThreadRouteTarget).mockReturnValue({
+    kind: "server",
+    threadRef: scopeThreadRef(ENV_LOCAL, localThread.id),
+  });
+  await screen.rerender(
+    <SidebarProvider>
+      <Sidebar routeReveal={routeReveal} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByText("Work VPS thread")).toBeVisible();
+  await expect.element(screen.getByText("Local Mac thread")).not.toBeInTheDocument();
+  expect(useWindowScopeStore.getState().environmentIds).toEqual([ENV_WORK]);
+  expect(useWindowScopeStore.getState().projectScopeKeys).toEqual(
+    persistedSessionScope.projectScopeKeys,
+  );
+  expect(JSON.parse(window.sessionStorage.getItem(WINDOW_SCOPE_STORAGE_KEY) ?? "null")).toEqual(
+    persistedSessionScope,
+  );
 
   // Clear project scope and switch back to All environments to restore both environments.
   await userEvent.click(screen.getByRole("combobox", { name: /Projects:/ }));

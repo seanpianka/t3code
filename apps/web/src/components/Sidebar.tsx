@@ -41,7 +41,6 @@ import {
 } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   deriveThreadListShelves,
-  filterVisibleThreadListThreads,
   partitionThreadList,
   PROJECT_FOLDER_PREVIEW_COUNT,
   resolveOlderSettledScopes,
@@ -73,6 +72,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   type ContextMenuSource,
+  type KeybindingShortcut,
   type ScopedThreadRef,
   type ThreadGroup,
   type ThreadId,
@@ -108,6 +108,8 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { isElectron } from "../env";
 import {
+  findEffectiveShortcutForCommand,
+  formatShortcutLabel,
   resolveShortcutCommand,
   shortcutLabelForCommand,
   threadJumpCommandForIndex,
@@ -256,11 +258,7 @@ import {
 import { ProjectFavicon } from "./ProjectFavicon";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
-import {
-  resolveSidebarRouteReveal,
-  type SidebarRouteReveal,
-  useActiveRowReveal,
-} from "./sidebar/routeReveal";
+import { type SidebarRouteReveal, useActiveRowReveal } from "./sidebar/routeReveal";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { titleRegenerationToast } from "./threadTitleRegenerationToast";
 import { copyThreadReference } from "../lib/copyThreadReference";
@@ -1015,11 +1013,28 @@ function readRouteThreadKey(router: AnyRouter): string | null {
   return ref === null ? null : scopedThreadKey(ref);
 }
 
+function isClaimedByChatTabShortcut(
+  shortcut: KeybindingShortcut,
+  openChatTabCount: number,
+  platform = navigator.platform,
+): boolean {
+  if (openChatTabCount <= 1 || shortcut.altKey || shortcut.shiftKey) {
+    return false;
+  }
+  const digit = /^[1-9]$/.test(shortcut.key) ? Number(shortcut.key) : null;
+  if (digit === null || digit > openChatTabCount) {
+    return false;
+  }
+  const isMac = isMacPlatform(platform);
+  return isMac
+    ? (shortcut.modKey || shortcut.metaKey) && !shortcut.ctrlKey
+    : (shortcut.modKey || shortcut.ctrlKey) && !shortcut.metaKey;
+}
+
 export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
   const gt = useGT();
   const messages = useMessages();
   const windowEnvironmentIds = useWindowScopeStore((store) => store.environmentIds);
-  const setWindowEnvironmentIds = useWindowScopeStore((store) => store.setEnvironmentIds);
   const scopedEnvironmentIds =
     windowEnvironmentIds.length > 0 ? new Set(windowEnvironmentIds) : null;
   const {
@@ -1270,44 +1285,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ? null
         : `page:${routeUtilityPathname}`);
 
-  // History, the palette and links can open a thread the scope hides or the list
-  // scrolled away; a remount starts at the top, so each mount scrolls to the open
-  // thread once. Render decides the widening, so the first frame of the new route
-  // already lists the row; the active row's ref callback scrolls to it.
-  const { pendingKey: revealPendingKey, widensScope: revealWidensProjectScope } =
-    resolveSidebarRouteReveal({
-      reveal: routeReveal,
-      routeKey: routeRevealKey,
-      routeKeyInPlace,
-      isSearching: isSearchingThreads,
-      scopedProjectKeys: chosenScopeProjectKeys,
-      delegatedUnderParent,
-      // An unsent draft's key names no thread, so it never scans the list.
-      findThread: (key) =>
-        key === routeRowThreadKey
-          ? threads.find((candidate) => threadShellKey(candidate) === key)
-          : undefined,
-    });
-  const revealedThread =
-    revealPendingKey !== null && !isSearchingThreads && revealPendingKey === routeRowThreadKey
-      ? threads.find((candidate) => threadShellKey(candidate) === revealPendingKey)
-      : undefined;
-  const revealWidensEnvironmentScope =
-    revealedThread !== undefined &&
-    scopedEnvironmentIds !== null &&
-    !scopedEnvironmentIds.has(revealedThread.environmentId) &&
-    filterVisibleThreadListThreads([revealedThread], { delegatedUnderParent }).length === 1;
-  const revealWidensScope = revealWidensProjectScope || revealWidensEnvironmentScope;
-  const effectiveScopedEnvironmentIds = revealWidensEnvironmentScope ? null : scopedEnvironmentIds;
-  const scopedConnectedEnvironmentIds = effectiveScopedEnvironmentIds
-    ? connectedEnvironmentIds.filter((environmentId) =>
-        effectiveScopedEnvironmentIds.has(environmentId),
-      )
+  const scopedConnectedEnvironmentIds = scopedEnvironmentIds
+    ? connectedEnvironmentIds.filter((environmentId) => scopedEnvironmentIds.has(environmentId))
     : connectedEnvironmentIds;
-  const scopedListedThreads = effectiveScopedEnvironmentIds
-    ? listedThreads.filter((thread) => effectiveScopedEnvironmentIds.has(thread.environmentId))
+  const scopedListedThreads = scopedEnvironmentIds
+    ? listedThreads.filter((thread) => scopedEnvironmentIds.has(thread.environmentId))
     : listedThreads;
-  const projectScopeKeys = revealWidensScope ? [] : chosenProjectScopeKeys;
+  const projectScopeKeys = chosenProjectScopeKeys;
   const projectScopeKey = projectScopeKeys.length === 0 ? null : projectScopeKeys.join("\n");
   const toggleProjectScopeKey = (key: string) =>
     setProjectScopeKeys(
@@ -1315,25 +1299,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ? projectScopeKeys.filter((candidate) => candidate !== key)
         : [...projectScopeKeys, key],
     );
-  // The widened scope outlives the reveal, so it is written back to this window's
-  // scope. Route changes arrive from history, links and the palette, and only this
-  // component holds the project groups that decide a widening, so no single
-  // navigation handler can make the write.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes a route reveal's widened window scope back to windowScopeStore and clears selection
-  useEffect(() => {
-    if (!revealWidensScope) return;
-    clearSelection();
-    if (revealWidensEnvironmentScope) {
-      setWindowEnvironmentIds([]);
-    }
-    setPersistedProjectScopeKeys([]);
-  }, [
-    clearSelection,
-    revealWidensEnvironmentScope,
-    revealWidensScope,
-    setPersistedProjectScopeKeys,
-    setWindowEnvironmentIds,
-  ]);
   const revealActiveRow = useActiveRowReveal(routeReveal, routeRevealKey, routeKeyInPlace);
   const [departingThreadKey, setDepartingThreadKey] = useState<string | null>(null);
   if (departingThreadKey !== null && departingThreadKey !== routeThreadKey) {
@@ -1361,9 +1326,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     matches: (item, query) =>
       projectScopeFilter.contains(item, query, (candidate) => candidate.label),
   });
-  const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
+  const scopedProjectGroups = chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
-  const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
+  const scopedProjectKeys = chosenScopeProjectKeys;
   const searchEnvironmentLabels =
     environmentLabelById.size > 1
       ? Object.fromEntries(
@@ -1515,7 +1480,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     activeKeysById,
   } = useSidebarThreads({
     projectScopeKey,
-    scopedEnvironmentIds: effectiveScopedEnvironmentIds,
+    scopedEnvironmentIds,
     scopedProjectKeys,
     serverConfigs,
     connectedEnvironmentIds: scopedConnectedEnvironmentIds,
@@ -1559,8 +1524,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
   // lock in place once multi-environment responses settle or the user navigates.
-  const scopedSearchableThreads = effectiveScopedEnvironmentIds
-    ? searchableThreads.filter((thread) => effectiveScopedEnvironmentIds.has(thread.environmentId))
+  const scopedSearchableThreads = scopedEnvironmentIds
+    ? searchableThreads.filter((thread) => scopedEnvironmentIds.has(thread.environmentId))
     : searchableThreads;
   const searchCandidates = isSearchingThreads
     ? filterSearchableThreads(scopedSearchableThreads)
@@ -1670,7 +1635,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     scopedProjectKeys,
     routeDraftIdForRows,
     draftTerminalLabels,
-    effectiveScopedEnvironmentIds,
+    scopedEnvironmentIds,
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
@@ -1680,12 +1645,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
+  const openChatTabCount = useChatTabStore((state) => state.tabs.length);
   const jumpLabelByKey = (() => {
     const mapping = new Map<string, string>();
     for (const [index, rowKey] of orderedRowKeys.entries()) {
       const jumpCommand = threadJumpCommandForIndex(index);
       if (!jumpCommand) break;
-      const label = shortcutLabelForCommand(keybindings, jumpCommand);
+      const shortcut = findEffectiveShortcutForCommand(keybindings, jumpCommand);
+      if (!shortcut || isClaimedByChatTabShortcut(shortcut, openChatTabCount)) continue;
+      const label = formatShortcutLabel(shortcut);
       if (label) mapping.set(rowKey, label);
     }
     return mapping;
@@ -2321,8 +2289,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       !Object.entries(store.draftThreadsByThreadKey).some(
         ([draftKey, session]) =>
           session.promotedTo == null &&
-          (effectiveScopedEnvironmentIds === null ||
-            effectiveScopedEnvironmentIds.has(session.environmentId)) &&
+          (scopedEnvironmentIds === null || scopedEnvironmentIds.has(session.environmentId)) &&
           (scopedProjectKeys === null ||
             scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)) &&
           (draftTerminalLabel(session, draftTerminalLabels) !== null ||
@@ -3530,7 +3497,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return;
       }
       if (jumpIndex === null) return;
-      if (useChatTabStore.getState().tabs.length > 1) return;
       navigateToRowKey(orderedRowKeys[jumpIndex] ?? null);
     };
     const onCaptureKeyDown = (event: KeyboardEvent) => onWindowKeyDown(event, true);
@@ -3552,9 +3518,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadByKey,
   ]);
 
-  const hasMultipleChatTabs = useChatTabStore((state) => state.tabs.length > 1);
-  const showJumpHints =
-    useThreadJumpHintsVisible(keybindings, routeThreadRef) && !hasMultipleChatTabs;
+  const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
   const draftJumpLabelById = showJumpHints
     ? new Map(
         listedDraftIds.flatMap((id) => {
@@ -4017,8 +3981,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 <>
                   <span>
                     {settledCount > 0
-                      ? gt`No active threads in this environment`
-                      : gt`No threads in this environment yet`}
+                      ? windowEnvironmentIds.length > 1
+                        ? gt`No active threads in these environments`
+                        : gt`No active threads in this environment`
+                      : windowEnvironmentIds.length > 1
+                        ? gt`No threads in these environments yet`
+                        : gt`No threads in this environment yet`}
                   </span>
                   <button
                     type="button"

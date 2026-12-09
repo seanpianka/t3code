@@ -347,6 +347,23 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     if (grew && readCurrentFollow().mode === "following") scrollToEndStable();
   }, [composerTimelineInset, readCurrentFollow, scrollToEndStable]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels active anchor scroll work and releases any send-anchor when leaving a tab or thread visit
+  useLayoutEffect(() => {
+    if (scopedActiveThreadKey === null) return;
+    return () => {
+      const scroll = visitScrollRef.current;
+      if (scroll) {
+        stopAnchorPositioning(scroll);
+        scroll.pendingAnchorScrollRestore = null;
+        if (scroll.anchorScrollRestoreFrame !== null) {
+          cancelAnimationFrame(scroll.anchorScrollRestoreFrame);
+          scroll.anchorScrollRestoreFrame = null;
+        }
+      }
+      setTimelineAnchor(releaseChatTimelineAnchor);
+    };
+  }, [scopedActiveThreadKey, setTimelineAnchor]);
+
   const handleNavigation = (navigation: TimelineNavigation) => {
     const awayFromEnd = () => resolveTimelineIsAtEnd(legendListRef.current?.getState()) === false;
     const releases = navigationReleasesFollow(navigation, {
@@ -392,7 +409,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     const releaseHold = viewportRef.current?.holdProgrammaticScroll() ?? (() => {});
     scroll.releaseAnchorScrollHold = releaseHold;
     const isPositioning = () =>
-      scroll.positionedAnchor === messageId && listShowsMessage(legendListRef.current, messageId);
+      readCurrentVisit() === visit &&
+      scroll.positionedAnchor === messageId &&
+      listShowsMessage(legendListRef.current, messageId);
     // Releasing is idempotent, so an attempt that is no longer current (the
     // thread switched, the user navigated) always lets go of its own hold.
     const abandon = () => {
@@ -455,6 +474,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
       scroll.anchorScrollRestoreFrame = null;
       const pending = scroll.pendingAnchorScrollRestore;
       scroll.pendingAnchorScrollRestore = null;
+      if (readCurrentVisit() !== visit) {
+        return;
+      }
       if (pending && scroll.settledAnchor === pending.messageId) {
         const list = legendListRef.current;
         const currentScrollOffset = list?.getState().scroll;

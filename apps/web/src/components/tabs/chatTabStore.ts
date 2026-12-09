@@ -16,7 +16,6 @@ import {
   promoteDraftInTabs as promoteDraftInTabsTransition,
   removeTabsForMissingTarget as removeTabsForMissingTargetTransition,
   reopenClosedTab as reopenClosedTabTransition,
-  reorderTabs as reorderTabsTransition,
   syncActiveTabToRoute as syncActiveTabToRouteTransition,
   type ChatTab,
   type ChatTabsState,
@@ -77,7 +76,6 @@ export interface ChatTabStoreState extends ChatTabsState {
     readonly nextActiveTab: ChatTab | null;
     readonly removedActive: boolean;
   };
-  readonly reorderTabs: (fromTabId: string, toTabId: string) => void;
   readonly reset: () => void;
 }
 
@@ -154,10 +152,6 @@ export const useChatTabStore = create<ChatTabStoreState>((set, get) => {
         nextActiveTab: result.nextActiveTab,
         removedActive: result.removedActive,
       };
-    },
-    reorderTabs: (fromTabId, toTabId) => {
-      const prev = snapshotState(get());
-      commit(prev, reorderTabsTransition(prev, fromTabId, toTabId));
     },
     reset: () => {
       persistChatTabsState(INITIAL_CHAT_TABS_STATE);

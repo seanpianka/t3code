@@ -18,7 +18,6 @@ import {
   promoteDraftInTabs,
   removeTabsForMissingTarget,
   reopenClosedTab,
-  reorderTabs,
   syncActiveTabToRoute,
   threadRouteTargetsEqual,
   type ChatTabsState,
@@ -431,30 +430,6 @@ describe("chatTab.logic", () => {
     });
   });
 
-  describe("reorderTabs", () => {
-    it("moves fromTabId to toTabId index and is a no-op for equal or missing IDs", () => {
-      const initial: ChatTabsState = {
-        tabs: [
-          { id: "tab-1", target: serverTarget("t-1") },
-          { id: "tab-2", target: serverTarget("t-2") },
-          { id: "tab-3", target: serverTarget("t-3") },
-        ],
-        activeTabId: "tab-1",
-        closedTabs: [],
-      };
-
-      const forward = reorderTabs(initial, "tab-1", "tab-3");
-      expect(forward.tabs.map((t) => t.id)).toEqual(["tab-2", "tab-3", "tab-1"]);
-
-      const backward = reorderTabs(forward, "tab-1", "tab-2");
-      expect(backward.tabs.map((t) => t.id)).toEqual(["tab-1", "tab-2", "tab-3"]);
-
-      expect(reorderTabs(initial, "tab-1", "tab-1")).toBe(initial);
-      expect(reorderTabs(initial, "tab-1", "missing")).toBe(initial);
-      expect(reorderTabs(initial, "missing", "tab-2")).toBe(initial);
-    });
-  });
-
   describe("parsePersistedChatTabsState", () => {
     it("sanitizes invalid entries, deduplicates IDs, repairs activeTabId, and caps closedTabs", () => {
       expect(parsePersistedChatTabsState(null)).toEqual(INITIAL_CHAT_TABS_STATE);
@@ -535,18 +510,15 @@ describe("chatTabStore sessionStorage persistence", () => {
     const atLast = store2.getState().activateTabAtIndex(2);
     expect(atLast?.id).toBe(opened2.id);
 
-    store2.getState().reorderTabs(opened2.id, opened1.id);
-    expect(store2.getState().tabs[0]?.id).toBe(opened2.id);
-
     const promotedRef: ScopedThreadRef = {
       environmentId: "env-mac" as EnvironmentId,
       threadId: "t-promoted" as ThreadId,
     };
     store2.getState().promoteDraftInTabs("draft-1" as DraftId, promotedRef);
-    expect(store2.getState().tabs[0]?.target).toEqual({ kind: "server", threadRef: promotedRef });
+    expect(store2.getState().tabs[2]?.target).toEqual({ kind: "server", threadRef: promotedRef });
 
     store2.getState().syncActiveTabToRoute(serverTarget("t-synced"));
-    expect(store2.getState().tabs[0]?.target).toEqual(serverTarget("t-synced"));
+    expect(store2.getState().tabs[2]?.target).toEqual(serverTarget("t-synced"));
 
     const afterClose = store2.getState().closeTab(duplicated!.id);
     expect(afterClose?.id).toBe(opened2.id);

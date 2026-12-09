@@ -28,9 +28,16 @@ import type { ThreadRouteTarget } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../workspaceTitlebar";
 import { deriveThreadTabAttention } from "../catchup/catchUpQueue.logic";
+import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { ChatTab } from "./chatTab.logic";
-import { activateTabAndNavigate, navigateToThreadRouteTarget } from "./chatTabNavigation";
+import {
+  activateTabAndNavigate,
+  closeActiveTabAndNavigate,
+  closeTabAndNavigate,
+  duplicateActiveTabAndNavigate,
+  navigateToThreadRouteTarget,
+} from "./chatTabNavigation";
 import { useChatTabStore } from "./chatTabStore";
 
 type ChatTabContextMenuAction = "duplicate" | "close" | "close-others";
@@ -121,28 +128,18 @@ export function ChatTabShortcuts({
       if (event.code === "KeyT" || lowerKey === "t") {
         event.preventDefault();
         event.stopPropagation();
-        const store = useChatTabStore.getState();
-        const nextTab = store.activeTabId
-          ? (store.duplicateTab(store.activeTabId) ?? store.openInNewTab(activeRouteTarget))
-          : store.openInNewTab(activeRouteTarget);
-        void navigateToThreadRouteTarget(navigate, nextTab.target);
+        void duplicateActiveTabAndNavigate(navigate, activeRouteTarget);
         return;
       }
 
       if (event.code === "KeyW" || lowerKey === "w") {
         const store = useChatTabStore.getState();
-        const targetTabId = store.activeTabId ?? store.tabs[0]?.id ?? null;
-        if (targetTabId === null) {
+        if ((store.activeTabId ?? store.tabs[0]?.id ?? null) === null) {
           return;
         }
         event.preventDefault();
         event.stopPropagation();
-        const nextActiveTab = store.closeTab(targetTabId);
-        if (nextActiveTab) {
-          void navigateToThreadRouteTarget(navigate, nextActiveTab.target);
-        } else {
-          void navigate({ to: "/" });
-        }
+        void closeActiveTabAndNavigate(navigate);
         return;
       }
 
@@ -250,16 +247,7 @@ function ChatTabStripContent({
   const showEnvironmentBadge = distinctEnvironmentIds.size > 1;
 
   const closeTabById = (tabId: string) => {
-    const store = useChatTabStore.getState();
-    const wasActive = store.activeTabId === tabId;
-    const nextActiveTab = store.closeTab(tabId);
-    if (wasActive) {
-      if (nextActiveTab) {
-        void navigateToThreadRouteTarget(navigate, nextActiveTab.target);
-      } else {
-        void navigate({ to: "/" });
-      }
-    }
+    void closeTabAndNavigate(navigate, tabId);
   };
 
   const handleDuplicateTab = (tabId: string) => {
@@ -270,11 +258,7 @@ function ChatTabStripContent({
   };
 
   const handleDuplicateActiveTab = () => {
-    const store = useChatTabStore.getState();
-    const nextTab = store.activeTabId
-      ? (store.duplicateTab(store.activeTabId) ?? store.openInNewTab(activeRouteTarget))
-      : store.openInNewTab(activeRouteTarget);
-    void navigateToThreadRouteTarget(navigate, nextTab.target);
+    void duplicateActiveTabAndNavigate(navigate, activeRouteTarget);
   };
 
   const handleTabContextMenu = (event: ReactMouseEvent, tab: ChatTab) => {
@@ -445,28 +429,30 @@ function ChatTabStripContent({
                   {environmentLabel}
                 </span>
               ) : null}
-              <button
+              <Button
+                size="icon-tiny"
+                variant="ghost-muted"
                 type="button"
                 aria-label={gt`Close tab`}
                 onClick={(event) => {
                   event.stopPropagation();
                   closeTabById(tab.id);
                 }}
-                className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground/70 outline-none hover:bg-background/80 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <XIcon aria-hidden className="size-3" />
-              </button>
+                <XIcon aria-hidden />
+              </Button>
             </div>
           );
         })}
       </div>
       <SharedTooltipTrigger
         render={
-          <button
+          <Button
+            size="icon-xs"
+            variant="ghost-muted"
             type="button"
             aria-label={gt`Duplicate active tab`}
             onClick={handleDuplicateActiveTab}
-            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
         label={
@@ -475,7 +461,7 @@ function ChatTabStripContent({
           </>
         }
       >
-        <PlusIcon aria-hidden className="size-3.5" />
+        <PlusIcon aria-hidden />
       </SharedTooltipTrigger>
     </div>
   );

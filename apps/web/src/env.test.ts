@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { hasDesktopAppChrome, isElectron, isStandalonePwa } from "./env";
+import { canNavigateHistory, hasNavigationHistoryApi } from "./navigationHistory";
 
 function stubMatchMedia(matchedQueries: readonly string[]) {
   return (query: string) => ({
@@ -92,6 +93,31 @@ describe("env", () => {
       expect(freshEnv.isElectron).toBe(true);
       expect(freshEnv.isStandalonePwa()).toBe(false);
       expect(freshEnv.hasDesktopAppChrome()).toBe(true);
+    });
+  });
+
+  describe("navigationHistory", () => {
+    it("returns false safely when window.navigation is unavailable (e.g. Safari)", () => {
+      vi.stubGlobal("window", {});
+
+      expect(hasNavigationHistoryApi()).toBe(false);
+      expect(canNavigateHistory("back")).toBe(false);
+      expect(canNavigateHistory("forward")).toBe(false);
+    });
+
+    it("reads canGoBack and canGoForward when window.navigation is available", () => {
+      vi.stubGlobal("window", {
+        navigation: {
+          canGoBack: true,
+          canGoForward: false,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        },
+      });
+
+      expect(hasNavigationHistoryApi()).toBe(true);
+      expect(canNavigateHistory("back")).toBe(true);
+      expect(canNavigateHistory("forward")).toBe(false);
     });
   });
 });

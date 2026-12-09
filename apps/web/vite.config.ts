@@ -26,6 +26,7 @@ import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.lo
 const explicitEmptyClerkPublishableKey = process.env.VITE_CLERK_PUBLISHABLE_KEY === "";
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
+if (explicitEmptyClerkPublishableKey) delete process.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 // Signal single-origin dev explicitly; loadRepoEnv can restore deleted URL keys from .env.
 const isSingleOriginDev = process.env.T3CODE_SINGLE_ORIGIN_DEV === "1";

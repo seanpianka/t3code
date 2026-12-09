@@ -222,9 +222,7 @@ export const useWindowScopeStore = create<WindowScopeStoreState>((set, get) => {
       });
     },
     resetWindowScope: () => {
-      const next: WindowScopeState = { environmentIds: [], projectScopeKeys: [] };
-      writeWindowScopeToStorage(currentWindowScopeStorage(), next);
-      set(next);
+      commit({ environmentIds: [], projectScopeKeys: [] });
     },
     rehydrateForTests: (search, storage) => {
       activeStorageOverride = storage;

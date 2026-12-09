@@ -1996,24 +1996,37 @@ code {
   -webkit-app-region: initial;
 }
 
-html.wco [data-chat-header] {
+html.wco:not(.electron) [data-chat-header] {
   -webkit-app-region: drag;
+}
+
+html.wco:not(.electron):not(:has([data-right-panel-tabbar])) [data-chat-header] {
   padding-right: max(var(--workspace-gutter-end), var(--workspace-controls-right));
 }
 
+html.wco:not(.electron)
+  [data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"])
+  [data-chat-header] {
+  padding-left: max(
+    var(--workspace-titlebar-content-left, 0px),
+    var(--workspace-gutter-start),
+    var(--workspace-controls-left)
+  );
+}
+
 @layer base {
-  html.wco [data-chat-header] > * {
+  html.wco:not(.electron) [data-chat-header] > * {
     -webkit-app-region: initial;
   }
 }
 
-html.wco [data-chat-header] button,
-html.wco [data-chat-header] input,
-html.wco [data-chat-header] textarea,
-html.wco [data-chat-header] select,
-html.wco [data-chat-header] a,
-html.wco [data-chat-header] [role="button"],
-html.wco [data-chat-header] [data-toolbar-control] {
+html.wco:not(.electron) [data-chat-header] button,
+html.wco:not(.electron) [data-chat-header] input,
+html.wco:not(.electron) [data-chat-header] textarea,
+html.wco:not(.electron) [data-chat-header] select,
+html.wco:not(.electron) [data-chat-header] a,
+html.wco:not(.electron) [data-chat-header] [role="button"],
+html.wco:not(.electron) [data-chat-header] [data-toolbar-control] {
   -webkit-app-region: no-drag;
 }
 

@@ -100,11 +100,17 @@ import {
 import { useCatchUpStore } from "./catchup/catchUpStore";
 import { useComposerFullscreenStore } from "./chat/composerFullscreenStore";
 import {
+  closeActiveTabAndNavigate,
+  duplicateActiveTabAndNavigate,
   navigateToThreadRouteTarget,
   openTargetInNewTabAndNavigate,
 } from "./tabs/chatTabNavigation";
 import { useChatTabStore } from "./tabs/chatTabStore";
-import { buildWindowScopeUrl, useWindowScopeStore } from "./tabs/windowScopeStore";
+import {
+  buildWindowScopeUrl,
+  useEffectiveWindowProjectScopeKeys,
+  useWindowScopeStore,
+} from "./tabs/windowScopeStore";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
@@ -123,6 +129,7 @@ import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { isElectron } from "../env";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
@@ -575,7 +582,7 @@ function OpenCommandPaletteDialog(props: {
   const closedChatTabs = useChatTabStore((state) => state.closedTabs);
   const environmentIdentities = useEnvironmentIdentities();
   const windowEnvironmentIds = useWindowScopeStore((state) => state.environmentIds);
-  const windowProjectScopeKeys = useWindowScopeStore((state) => state.projectScopeKeys);
+  const effectiveProjectScopeKeys = useEffectiveWindowProjectScopeKeys();
   const projects = useProjects();
   const referenceThreadRef =
     pathname === "/pull-requests"
@@ -2060,16 +2067,7 @@ function OpenCommandPaletteDialog(props: {
       title: gt`Duplicate active tab`,
       icon: <CopyIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        const store = useChatTabStore.getState();
-        const duplicated = store.activeTabId
-          ? (store.duplicateTab(store.activeTabId) ??
-            (paletteRouteTarget ? store.openInNewTab(paletteRouteTarget) : null))
-          : paletteRouteTarget
-            ? store.openInNewTab(paletteRouteTarget)
-            : null;
-        if (duplicated) {
-          await navigateToThreadRouteTarget(navigate, duplicated.target);
-        }
+        await duplicateActiveTabAndNavigate(navigate, paletteRouteTarget);
       },
     });
   }
@@ -2082,15 +2080,7 @@ function OpenCommandPaletteDialog(props: {
       title: gt`Close tab`,
       icon: <XIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        const store = useChatTabStore.getState();
-        const targetTabId = store.activeTabId ?? store.tabs[0]?.id ?? null;
-        if (targetTabId === null) return;
-        const nextActiveTab = store.closeTab(targetTabId);
-        if (nextActiveTab) {
-          await navigateToThreadRouteTarget(navigate, nextActiveTab.target);
-        } else {
-          await navigate({ to: "/" });
-        }
+        await closeActiveTabAndNavigate(navigate);
       },
     });
   }
@@ -2154,10 +2144,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (
-    windowEnvironmentIds.length > 0 ||
-    (windowProjectScopeKeys !== null && windowProjectScopeKeys.length > 0)
-  ) {
+  if (windowEnvironmentIds.length > 0 || effectiveProjectScopeKeys.length > 0) {
     actionItems.push({
       kind: "action",
       value: "action:window-scope-reset",
@@ -2170,23 +2157,25 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  for (const environment of environmentIdentities) {
-    actionItems.push({
-      kind: "action",
-      value: `action:window-open-env:${environment.environmentId}`,
-      searchTerms: ["window", "open", "new", "environment", environment.label],
-      title: gt`Open ${{ environment: environment.label }} in new window`,
-      icon: <ExternalLinkIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        window.open(
-          buildWindowScopeUrl(window.location.href, {
-            environmentIds: [environment.environmentId],
-          }),
-          "_blank",
-          "noopener",
-        );
-      },
-    });
+  if (!isElectron) {
+    for (const environment of environmentIdentities) {
+      actionItems.push({
+        kind: "action",
+        value: `action:window-open-env:${environment.environmentId}`,
+        searchTerms: ["window", "open", "new", "environment", environment.label],
+        title: gt`Open ${{ environment: environment.label }} in new window`,
+        icon: <ExternalLinkIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          window.open(
+            buildWindowScopeUrl(window.location.href, {
+              environmentIds: [environment.environmentId],
+            }),
+            "_blank",
+            "noopener",
+          );
+        },
+      });
+    }
   }
 
   actionItems.push({

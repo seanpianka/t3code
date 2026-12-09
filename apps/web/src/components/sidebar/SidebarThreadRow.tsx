@@ -97,7 +97,7 @@ import {
 import { formatRelativeTime, parseTimestampDate } from "../../timestampFormat";
 import type { SidebarThreadSummary } from "../../types";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import {
@@ -796,6 +796,28 @@ function ThreadRenameInput(props: {
   );
 }
 
+function handleMiddleClickMouseDown(
+  event: ReactMouseEvent,
+  onOpenThreadInNewTab: ((threadRef: ScopedThreadRef) => void) | undefined,
+) {
+  if (event.button === 1 && onOpenThreadInNewTab && !isSidebarNestedLinkClick(event.target)) {
+    event.preventDefault();
+  }
+}
+
+function handleMiddleClickAuxClick(
+  event: ReactMouseEvent,
+  threadRef: ScopedThreadRef,
+  onOpenThreadInNewTab: ((threadRef: ScopedThreadRef) => void) | undefined,
+) {
+  if (event.button !== 1 || !onOpenThreadInNewTab || isSidebarNestedLinkClick(event.target)) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  onOpenThreadInNewTab(threadRef);
+}
+
 /** Lines joined into one keep a spacer only where it separates two items. */
 function withoutStraySpacers(tokens: ReadonlyArray<SidebarRowToken>) {
   return tokens.filter(
@@ -1057,17 +1079,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onThreadClick(event, threadRef);
   };
   const handleMouseDown = (event: ReactMouseEvent) => {
-    if (event.button === 1 && onOpenThreadInNewTab && !isSidebarNestedLinkClick(event.target)) {
-      event.preventDefault();
-    }
+    handleMiddleClickMouseDown(event, onOpenThreadInNewTab);
   };
   const handleAuxClick = (event: ReactMouseEvent) => {
-    if (event.button !== 1 || !onOpenThreadInNewTab || isSidebarNestedLinkClick(event.target)) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    onOpenThreadInNewTab(threadRef);
+    handleMiddleClickAuxClick(event, threadRef, onOpenThreadInNewTab);
   };
   const handleAcknowledgeWokeClick = (event: ReactMouseEvent) => {
     event.preventDefault();
@@ -2440,28 +2455,25 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               dragListeners?.onPointerDown?.(event);
               event.preventDefault();
             }}
-            onClick={props.onSelect}
-            onMouseDown={(event) => {
+            onClick={(event) => {
+              const isModClick = isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey;
               if (
-                event.button === 1 &&
+                event.altKey &&
+                !isModClick &&
+                !event.shiftKey &&
                 props.onOpenThreadInNewTab &&
                 !isSidebarNestedLinkClick(event.target)
               ) {
                 event.preventDefault();
-              }
-            }}
-            onAuxClick={(event) => {
-              if (
-                event.button !== 1 ||
-                !props.onOpenThreadInNewTab ||
-                isSidebarNestedLinkClick(event.target)
-              ) {
+                props.onOpenThreadInNewTab(threadRef);
                 return;
               }
-              event.preventDefault();
-              event.stopPropagation();
-              props.onOpenThreadInNewTab(threadRef);
+              props.onSelect();
             }}
+            onMouseDown={(event) => handleMiddleClickMouseDown(event, props.onOpenThreadInNewTab)}
+            onAuxClick={(event) =>
+              handleMiddleClickAuxClick(event, threadRef, props.onOpenThreadInNewTab)
+            }
             onContextMenu={(event) => {
               event.preventDefault();
               props.onContextMenu(

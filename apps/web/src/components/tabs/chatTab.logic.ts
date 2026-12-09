@@ -396,30 +396,6 @@ export function removeTabsForMissingTarget(
   };
 }
 
-export function reorderTabs(
-  state: ChatTabsState,
-  fromTabId: string,
-  toTabId: string,
-): ChatTabsState {
-  if (fromTabId === toTabId) {
-    return state;
-  }
-  const fromIndex = state.tabs.findIndex((tab) => tab.id === fromTabId);
-  const toIndex = state.tabs.findIndex((tab) => tab.id === toTabId);
-  if (fromIndex === -1 || toIndex === -1) {
-    return state;
-  }
-
-  const nextTabs = [...state.tabs];
-  const [moved] = nextTabs.splice(fromIndex, 1);
-  nextTabs.splice(toIndex, 0, moved!);
-
-  return {
-    ...state,
-    tabs: nextTabs,
-  };
-}
-
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
