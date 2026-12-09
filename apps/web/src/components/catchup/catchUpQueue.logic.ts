@@ -501,15 +501,3 @@ export function formatDurationCompact(durationMs: number | null): string | null 
   const remMinutes = minutes % 60;
   return remMinutes > 0 ? `${hours}h ${remMinutes}m` : `${hours}h`;
 }
-
-export function formatRelativeTimeCompact(atMs: number, nowMs: number): string {
-  const diffMs = Math.max(0, nowMs - atMs);
-  const seconds = Math.floor(diffMs / 1_000);
-  if (seconds < 45) return "just now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}

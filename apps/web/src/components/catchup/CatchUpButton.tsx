@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
-import { BellIcon, ShieldQuestionIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { BellIcon } from "lucide-react";
 
 import { SidebarHeaderIconButton } from "~/components/sidebar/SidebarThreadHeader";
-import { isMacPlatform } from "~/lib/utils";
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { environmentThreadShells } from "~/state/threads";
 import { useUiStateStore } from "~/uiStateStore";
 import { pendingApprovalThreadCountAtom } from "./approvalQueueAtoms";
@@ -18,17 +18,12 @@ export function CatchUpButton() {
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const pendingApprovalCount = useAtomValue(pendingApprovalThreadCountAtom);
   const localVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep snooze expiration watermark fresh for the badge count
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const nowMinute = useNowMinute();
+  const nowMs = Date.parse(nowMinute);
 
   const summary = deriveCatchUpQueue({
     threads,
-    nowMs,
+    nowMs: Number.isFinite(nowMs) ? nowMs : 0,
     mode: "unread",
     timeWindow: "all",
     environmentId: "all",
@@ -40,46 +35,48 @@ export function CatchUpButton() {
   const isMac = isMacPlatform(navigator.platform);
   const catchUpShortcut = isMac ? "⌘⇧U" : "Ctrl+Shift+U";
   const approvalsShortcut = isMac ? "⌘⇧Y" : "Ctrl+Shift+Y";
-  const count = summary.unreadCount;
-  const label = count > 0 ? gt`Catch-Up Queue (${{ count }} unread)` : gt`Catch-Up Queue`;
-  const tooltip = `${label} (${catchUpShortcut})`;
-  const approvalsLabel = gt`Approval Queue (${{ count: pendingApprovalCount }} waiting)`;
-  const approvalsTooltip = `${approvalsLabel} (${approvalsShortcut})`;
+  const unreadCount = summary.unreadCount;
+  const hasApprovals = pendingApprovalCount > 0;
+  const hasUnread = unreadCount > 0;
+
+  const label = hasApprovals
+    ? gt`Catch-Up Queue (${{ count: pendingApprovalCount }} waiting for approval)`
+    : hasUnread
+      ? gt`Catch-Up Queue (${{ count: unreadCount }} unread)`
+      : gt`Catch-Up Queue`;
+
+  const tooltip = (
+    <span className="flex flex-col gap-0.5">
+      <span>{gt`Catch-Up Queue (${{ shortcut: catchUpShortcut }})`}</span>
+      {hasApprovals ? (
+        <span className="text-warning-foreground">
+          {gt`${{ count: pendingApprovalCount }} waiting for approval (${{ shortcut: approvalsShortcut }})`}
+        </span>
+      ) : null}
+      {hasUnread ? (
+        <span className="text-muted-foreground">{gt`${{ count: unreadCount }} unread`}</span>
+      ) : null}
+    </span>
+  );
 
   return (
-    <>
-      {pendingApprovalCount > 0 ? (
-        <SidebarHeaderIconButton
-          label={approvalsLabel}
-          tooltip={approvalsTooltip}
-          data-testid="approval-queue-trigger"
-          onClick={() => openCatchUp({ mode: "approvals" })}
-        >
-          <ShieldQuestionIcon className="text-warning-foreground" />
-          <span
-            aria-hidden
-            className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-warning px-0.5 text-3xs font-semibold leading-none text-warning-foreground tabular-nums"
-          >
-            {pendingApprovalCount > 99 ? "99+" : pendingApprovalCount}
-          </span>
-        </SidebarHeaderIconButton>
+    <SidebarHeaderIconButton
+      label={label}
+      tooltip={tooltip}
+      data-testid="catch-up-queue-trigger"
+      onClick={() => openCatchUp(hasApprovals ? { mode: "approvals" } : undefined)}
+    >
+      <BellIcon className={cn(hasApprovals && "text-warning-foreground")} />
+      {hasApprovals || hasUnread ? (
+        <span
+          aria-hidden
+          data-testid={hasApprovals ? "catch-up-approval-dot" : "catch-up-unread-dot"}
+          className={cn(
+            "pointer-events-none absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-sidebar",
+            hasApprovals ? "bg-warning" : "bg-primary",
+          )}
+        />
       ) : null}
-      <SidebarHeaderIconButton
-        label={label}
-        tooltip={tooltip}
-        data-testid="catch-up-queue-trigger"
-        onClick={() => openCatchUp()}
-      >
-        <BellIcon />
-        {count > 0 ? (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-3xs font-semibold leading-none text-primary-foreground tabular-nums"
-          >
-            {count > 99 ? "99+" : count}
-          </span>
-        ) : null}
-      </SidebarHeaderIconButton>
-    </>
+    </SidebarHeaderIconButton>
   );
 }

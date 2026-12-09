@@ -4,6 +4,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
+  FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
   sendApprovalFeedback,
@@ -15,9 +16,8 @@ import {
   type RuntimeRequestId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import {
-  ArrowDownUpIcon,
   BotIcon,
   ExternalLinkIcon,
   GitBranchIcon,
@@ -28,11 +28,11 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { RelativeTime } from "~/components/RelativeTime";
 import { ApprovalText } from "~/components/chat/ApprovalText";
 import { ComposerPendingApprovalActions } from "~/components/chat/ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "~/components/chat/PushHooksApprovalDetails";
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
+import { Button, InlineButton } from "~/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -41,7 +41,8 @@ import {
   EmptyTitle,
 } from "~/components/ui/empty";
 import { Input } from "~/components/ui/input";
-import { cn } from "~/lib/utils";
+import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { environmentSummaries } from "~/state/presentation";
 import { environmentProjects } from "~/state/projects";
 import { useEnvironmentScope } from "~/state/session";
@@ -53,18 +54,41 @@ import {
   type ApprovalQueueSort,
 } from "./approvalQueue.logic";
 import { allPendingApprovalsAtom } from "./approvalQueueAtoms";
-import { formatRelativeTimeCompact } from "./catchUpQueue.logic";
 
-function ApprovalQueueCard({
+const APPROVAL_DETAIL_LABELS: Record<
+  ApprovalQueueEntry["approval"]["requestKind"],
+  { readonly kindLabel: string | Msg; readonly detailLabel: string | Msg }
+> = {
+  command: {
+    kindLabel: msg({ context: "noun, shell command awaiting approval" })`Command`,
+    detailLabel: msg({ context: "noun, shell command awaiting approval" })`Command`,
+  },
+  "file-change": {
+    kindLabel: msg("File change"),
+    detailLabel: msg("File change"),
+  },
+  "file-read": {
+    kindLabel: msg("File read"),
+    detailLabel: msg("File to read"),
+  },
+  permission: {
+    kindLabel: msg("Approval"),
+    detailLabel: msg("Permission request"),
+  },
+  "mcp-elicitation": {
+    kindLabel: msg("Approval"),
+    detailLabel: msg("App access request"),
+  },
+};
+
+function ApprovalQueueRow({
   entry,
-  nowMs,
-  showEnvironmentPill,
+  showEnvironmentName,
   onOpenThread,
   onOpenParent,
 }: {
   entry: ApprovalQueueEntry;
-  nowMs: number;
-  showEnvironmentPill: boolean;
+  showEnvironmentName: boolean;
   onOpenThread: () => void;
   onOpenParent: (() => void) | null;
 }) {
@@ -78,20 +102,8 @@ function ApprovalQueueCard({
   const [feedbackText, setFeedbackText] = useState("");
 
   const { approval } = entry;
-  const waitLabel = formatRelativeTimeCompact(entry.createdAtMs, nowMs);
-
-  const kindLabel = (() => {
-    switch (approval.requestKind) {
-      case "command":
-        return gt`Command`;
-      case "file-read":
-        return gt`File read`;
-      case "file-change":
-        return gt`File change`;
-      default:
-        return gt`Approval`;
-    }
-  })();
+  const presentation = APPROVAL_DETAIL_LABELS[approval.requestKind];
+  const createdAtIso = entry.createdAtMs > 0 ? new Date(entry.createdAtMs).toISOString() : null;
 
   const handleDecision = async (
     requestId: RuntimeRequestId,
@@ -131,94 +143,97 @@ function ApprovalQueueCard({
 
   return (
     <section
-      data-slot="approval-queue-card"
+      data-slot="approval-queue-row"
       aria-label={gt`Approval from ${{ title: entry.thread.title }}`}
-      className={cn(
-        "rounded-xl border border-warning/35 bg-card/85 p-3.5 transition-colors hover:border-warning/55",
-      )}
+      className="border-l-2 border-l-warning px-4 py-3.5 transition-colors hover:bg-accent/25"
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Badge size="sm" variant="warning">
-            <ShieldQuestionIcon />
-            {kindLabel}
-          </Badge>
-          {entry.isSubagent ? (
-            <Badge size="sm" variant="secondary">
-              <BotIcon />
-              {gt`Subagent`}
-            </Badge>
-          ) : null}
-          {showEnvironmentPill && entry.environmentName ? (
-            <Badge size="sm" variant="outline">
-              <ServerIcon />
-              <span className="max-w-28 truncate">{entry.environmentName}</span>
-            </Badge>
-          ) : null}
-          {entry.projectName ? (
-            <span className="max-w-36 truncate text-xs text-muted-foreground">
-              {entry.projectName}
-            </span>
-          ) : null}
-          {entry.thread.branch ? (
-            <span className="inline-flex max-w-32 items-center gap-1 truncate text-xs text-muted-foreground/80">
-              <GitBranchIcon className="size-3 shrink-0" />
-              <span className="truncate">{entry.thread.branch}</span>
-            </span>
-          ) : null}
-        </div>
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{waitLabel}</span>
-      </div>
-
-      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <button
-          type="button"
-          onClick={onOpenThread}
-          className="cursor-pointer text-left text-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:underline"
-        >
-          <span className="line-clamp-1">{entry.thread.title || gt`Untitled thread`}</span>
-        </button>
-        {entry.parentTitle && onOpenParent ? (
+        <div className="flex min-w-0 items-baseline gap-1.5">
+          <ShieldQuestionIcon
+            aria-hidden
+            className="mt-0.5 size-3.5 shrink-0 self-start text-warning-foreground"
+          />
           <button
             type="button"
-            onClick={onOpenParent}
-            className="cursor-pointer text-xs text-muted-foreground hover:text-foreground hover:underline"
+            onClick={onOpenThread}
+            className="min-w-0 cursor-pointer truncate text-left text-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:underline"
           >
-            {gt`in ${{ parent: entry.parentTitle }}`}
+            {entry.thread.title || gt`Untitled thread`}
           </button>
+          {entry.parentTitle && onOpenParent ? (
+            <button
+              type="button"
+              onClick={onOpenParent}
+              className="shrink-0 cursor-pointer text-2xs text-muted-foreground hover:text-foreground hover:underline"
+            >
+              {gt`in ${{ parent: entry.parentTitle }}`}
+            </button>
+          ) : null}
+        </div>
+        {createdAtIso ? (
+          <span className="shrink-0 text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
+            <RelativeTime timestamp={createdAtIso} />
+          </span>
         ) : null}
       </div>
 
-      <div className="mt-2.5 max-h-48 overflow-y-auto rounded-lg border border-border/70 bg-background/80 p-2.5 text-xs">
+      <div className="mt-0.5 ms-5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">
+        <span className="font-medium text-warning-foreground">
+          {messages(presentation.kindLabel)}
+        </span>
+        {entry.isSubagent ? (
+          <span className="inline-flex items-center gap-1">
+            <BotIcon aria-hidden className="size-3 shrink-0" />
+            {gt`Subagent`}
+          </span>
+        ) : null}
+        {entry.projectName ? <span className="max-w-36 truncate">{entry.projectName}</span> : null}
+        {entry.thread.branch ? (
+          <span className="inline-flex max-w-32 items-center gap-0.5 truncate">
+            <GitBranchIcon aria-hidden className="size-2.5 shrink-0" />
+            <span className="truncate">{entry.thread.branch}</span>
+          </span>
+        ) : null}
+        {showEnvironmentName && entry.environmentName ? (
+          <span className="inline-flex max-w-28 items-center gap-0.5 truncate">
+            <ServerIcon aria-hidden className="size-2.5 shrink-0" />
+            <span className="truncate">{entry.environmentName}</span>
+          </span>
+        ) : null}
+      </div>
+
+      <div className="mt-2 ms-5 rounded-md bg-muted/40 px-2.5 py-2 text-xs">
         {approval.pushHooks ? (
           <>
-            <p className="mb-1">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
+            <p className="mb-1 text-foreground">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
             <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
           </>
         ) : (
-          <ApprovalText text={approval.detail || approval.requestKind} />
+          <ApprovalText
+            text={approval.detail || messages(presentation.kindLabel)}
+            label={messages(presentation.detailLabel)}
+          />
         )}
       </div>
 
       {approval.appName ? (
-        <p className="mt-2 text-xs text-muted-foreground">{approval.appName}</p>
+        <p className="mt-1.5 ms-5 text-xs text-muted-foreground wrap-anywhere">
+          {approval.appName}
+        </p>
       ) : null}
       {approval.reason ? (
-        <p className="mt-1.5 text-xs text-muted-foreground">{approval.reason}</p>
-      ) : null}
-      {approval.fullAccessOverride ? (
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          {fullAccessOverrideExplanation(approval.fullAccessOverride, messages)}
+        <p className="mt-1.5 ms-5 text-xs text-muted-foreground select-text wrap-anywhere">
+          {approval.reason}
         </p>
       ) : null}
       {approval.responseCapability !== "live" ? (
-        <p className="mt-2 text-xs text-warning">
-          {gt`Provider process is gone. Open the thread to interrupt or restart it.`}
+        <p className="mt-1.5 ms-5 text-xs text-warning">
+          <T>Provider process is gone. Open the thread to interrupt or restart it.</T>
         </p>
       ) : null}
 
       {feedbackOpen && approval.supportsFeedback ? (
-        <div className="mt-2.5 flex items-center gap-1.5">
+        <div className="mt-2 ms-5 flex items-center gap-1.5">
           <Input
             size="sm"
             value={feedbackText}
@@ -235,7 +250,7 @@ function ApprovalQueueCard({
             disabled={responding || !canRespond}
           />
           <Button
-            size="xs"
+            size="sm"
             variant="destructive-outline"
             disabled={!feedbackText.trim() || responding || !canRespond}
             onClick={() => void handleSubmitFeedback()}
@@ -245,8 +260,8 @@ function ApprovalQueueCard({
         </div>
       ) : null}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="mt-2.5 ms-5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ComposerPendingApprovalActions
             requestId={approval.requestId}
             isResponding={responding}
@@ -255,28 +270,57 @@ function ApprovalQueueCard({
             options={approval.options}
             onRespondToApproval={handleDecision}
           />
+          {approval.fullAccessOverride ? (
+            <Popover>
+              <PopoverTrigger openOnHover render={<InlineButton tone="muted" />}>
+                {messages(FULL_ACCESS_OVERRIDE_QUESTION)}
+              </PopoverTrigger>
+              <PopoverPopup
+                aria-label={messages(FULL_ACCESS_OVERRIDE_QUESTION)}
+                tooltipStyle
+                side="top"
+                className="max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal"
+              >
+                {fullAccessOverrideExplanation(approval.fullAccessOverride, messages)}
+              </PopoverPopup>
+            </Popover>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-1">
           {approval.supportsFeedback && approval.responseCapability === "live" ? (
-            <Button
-              size="xs"
-              variant="ghost-muted"
-              onClick={() => setFeedbackOpen((open) => !open)}
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-sm"
+                  variant="ghost-muted"
+                  aria-label={gt`Decline with feedback`}
+                  onClick={() => setFeedbackOpen((open) => !open)}
+                />
+              }
+              label={gt`Decline with feedback`}
             >
               <MessageSquareReplyIcon />
-              {gt`Feedback`}
-            </Button>
+            </SharedTooltipTrigger>
           ) : null}
-          <Button size="xs" variant="ghost-muted" onClick={onOpenThread}>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                size="icon-sm"
+                variant="ghost-muted"
+                aria-label={gt`Open thread`}
+                onClick={onOpenThread}
+              />
+            }
+            label={gt`Open thread`}
+          >
             <ExternalLinkIcon />
-            {gt`Open`}
-          </Button>
+          </SharedTooltipTrigger>
         </div>
       </div>
 
       {error !== null ? (
-        <p role="alert" className="mt-2 text-xs text-destructive">
+        <p role="alert" className="mt-2 ms-5 text-xs text-destructive">
           {error}
         </p>
       ) : null}
@@ -286,16 +330,15 @@ function ApprovalQueueCard({
 
 export function ApprovalQueuePanel({
   environmentId,
-  nowMs,
+  sort,
   onCloseSheet,
 }: {
   environmentId: EnvironmentId | "all";
-  nowMs: number;
+  sort: ApprovalQueueSort;
   onCloseSheet: () => void;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const [sort, setSort] = useState<ApprovalQueueSort>("oldest");
 
   const rawApprovals = useAtomValue(allPendingApprovalsAtom);
   const allThreads = useAtomValue(environmentThreadShells.threadShellsAtom);
@@ -329,42 +372,29 @@ export function ApprovalQueuePanel({
 
   if (queue.entries.length === 0) {
     return (
-      <Empty size="compact">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <ShieldCheckIcon />
-          </EmptyMedia>
-          <EmptyTitle>{gt`No pending approvals`}</EmptyTitle>
-          <EmptyDescription>
-            {gt`All agents and delegated subagents across your connected machines are clear to run.`}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <div className="px-4 py-10">
+        <Empty size="compact">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ShieldCheckIcon />
+            </EmptyMedia>
+            <EmptyTitle>{gt`No pending approvals`}</EmptyTitle>
+            <EmptyDescription>
+              {gt`All agents and delegated subagents across your connected machines are clear to run.`}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>
-          {gt`${{ count: queue.entries.length }} waiting · oldest first keeps blocked agents moving`}
-        </span>
-        <Button
-          size="micro"
-          variant="ghost-muted"
-          onClick={() => setSort((current) => (current === "oldest" ? "newest" : "oldest"))}
-        >
-          <ArrowDownUpIcon />
-          {sort === "oldest" ? gt`Oldest first` : gt`Newest first`}
-        </Button>
-      </div>
-
+    <div role="list" className="divide-y divide-border/60">
       {queue.entries.map((entry) => (
-        <ApprovalQueueCard
+        <ApprovalQueueRow
           key={entry.id}
           entry={entry}
-          nowMs={nowMs}
-          showEnvironmentPill={environmentIdentities.length > 1}
+          showEnvironmentName={environmentIdentities.length > 1}
           onOpenThread={() =>
             navigateToThread(entry.threadRef.environmentId, entry.threadRef.threadId)
           }

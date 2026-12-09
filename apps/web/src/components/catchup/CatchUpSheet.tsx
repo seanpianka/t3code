@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { T, useGT } from "gt-react";
 import {
   ArchiveRestoreIcon,
-  BellIcon,
+  ArrowDownUpIcon,
   CheckCheckIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -12,7 +13,6 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   ClockIcon,
-  ExternalLinkIcon,
   GitBranchIcon,
   InboxIcon,
   MailIcon,
@@ -26,8 +26,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
+import { RelativeTime } from "~/components/RelativeTime";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
   Empty,
@@ -37,29 +37,27 @@ import {
   EmptyTitle,
 } from "~/components/ui/empty";
 import { Kbd } from "~/components/ui/kbd";
+import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/components/ui/menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
-import { Separator } from "~/components/ui/separator";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import {
-  Sheet,
-  SheetDescription,
-  SheetHeader,
-  SheetPopup,
-  SheetTitle,
-} from "~/components/ui/sheet";
+import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "~/components/ui/sheet";
 import { Skeleton } from "~/components/ui/skeleton";
+import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { useAcknowledgeThreadWoke, useThreadActions } from "~/hooks/useThreadActions";
 import { cn, isMacPlatform } from "~/lib/utils";
+import { usePanelAnimationSettings } from "~/panelAnimations";
 import { environmentSummaries } from "~/state/presentation";
 import { environmentProjects } from "~/state/projects";
 import { environmentThreadShells } from "~/state/threads";
 import { useUiStateStore } from "~/uiStateStore";
 import { ApprovalQueuePanel } from "./ApprovalQueuePanel";
+import type { ApprovalQueueSort } from "./approvalQueue.logic";
 import { pendingApprovalThreadCountAtom } from "./approvalQueueAtoms";
 import {
   deriveCatchUpQueue,
   formatDurationCompact,
-  formatRelativeTimeCompact,
   type CatchUpItem,
   type CatchUpKind,
   type CatchUpMode,
@@ -70,35 +68,63 @@ import { useCatchUpStore } from "./catchUpStore";
 
 const MAX_AUTO_RECAP_ITEMS = 20;
 
-function kindBadgeProps(kind: CatchUpKind): {
-  readonly variant: "warning" | "error" | "success" | "secondary" | "info";
+function kindPresentation(kind: CatchUpKind): {
   readonly icon: typeof CircleCheckIcon;
+  readonly iconClassName: string;
+  readonly textClassName: string;
 } {
   switch (kind) {
     case "approval":
-      return { variant: "warning", icon: ShieldQuestionIcon };
+      return {
+        icon: ShieldQuestionIcon,
+        iconClassName: "text-warning-foreground",
+        textClassName: "text-warning-foreground font-medium",
+      };
     case "input":
-      return { variant: "warning", icon: MessageCircleQuestionIcon };
+      return {
+        icon: MessageCircleQuestionIcon,
+        iconClassName: "text-warning-foreground",
+        textClassName: "text-warning-foreground font-medium",
+      };
     case "request":
-      return { variant: "info", icon: MessageCircleQuestionIcon };
+      return {
+        icon: MessageCircleQuestionIcon,
+        iconClassName: "text-guest-foreground",
+        textClassName: "text-guest-foreground font-medium",
+      };
     case "limited":
-      return { variant: "warning", icon: ClockIcon };
+      return {
+        icon: ClockIcon,
+        iconClassName: "text-warning-foreground",
+        textClassName: "text-warning-foreground font-medium",
+      };
     case "failed":
-      return { variant: "error", icon: CircleAlertIcon };
+      return {
+        icon: CircleAlertIcon,
+        iconClassName: "text-destructive",
+        textClassName: "text-destructive font-medium",
+      };
     case "settled":
-      return { variant: "secondary", icon: CheckCheckIcon };
+      return {
+        icon: CheckCheckIcon,
+        iconClassName: "text-muted-foreground",
+        textClassName: "text-muted-foreground",
+      };
     case "completed":
-      return { variant: "success", icon: CircleCheckIcon };
+      return {
+        icon: CircleCheckIcon,
+        iconClassName: "text-success-foreground",
+        textClassName: "text-muted-foreground",
+      };
   }
 }
 
-function CatchUpQueueCard({
+function CatchUpQueueRow({
   item,
   index,
   selected,
   expanded,
-  showEnvironmentPill,
-  nowMs,
+  showEnvironmentName,
   onSelect,
   onToggleExpand,
   onOpen,
@@ -112,8 +138,7 @@ function CatchUpQueueCard({
   index: number;
   selected: boolean;
   expanded: boolean;
-  showEnvironmentPill: boolean;
-  nowMs: number;
+  showEnvironmentName: boolean;
   onSelect: () => void;
   onToggleExpand: () => void;
   onOpen: () => void;
@@ -125,9 +150,8 @@ function CatchUpQueueCard({
 }) {
   const gt = useGT();
   const recapState = useCatchUpRecap(item, index < MAX_AUTO_RECAP_ITEMS || expanded);
-  const { variant, icon: StatusIcon } = kindBadgeProps(item.kind);
+  const { icon: StatusIcon, iconClassName, textClassName } = kindPresentation(item.kind);
   const durationLabel = formatDurationCompact(item.durationMs);
-  const relativeLabel = formatRelativeTimeCompact(item.eventAtMs, nowMs);
 
   const statusLabel = (() => {
     switch (item.kind) {
@@ -155,168 +179,178 @@ function CatchUpQueueCard({
 
   return (
     <div
-      data-slot="catch-up-card"
+      role="listitem"
+      data-slot="catch-up-row"
+      data-catch-up-row={item.key}
       data-selected={selected ? "true" : undefined}
       onMouseEnter={onSelect}
       className={cn(
-        "group relative rounded-xl border p-3.5 transition-colors",
-        selected
-          ? "border-ring/60 bg-accent/45"
-          : "border-border/70 bg-card/70 hover:border-border hover:bg-accent/25",
-        item.isDismissed && "opacity-65",
+        "group/catchup-row relative px-4 py-3 transition-colors",
+        item.needsAttention && "border-l-2 border-l-warning",
+        selected ? "bg-accent/55" : "hover:bg-accent/35",
+        item.isDismissed && "opacity-60",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Badge size="sm" variant={variant}>
-            <StatusIcon />
-            {statusLabel}
-          </Badge>
-          {item.isUnread && !item.needsAttention ? (
-            <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label={gt`Unread`} />
-          ) : null}
-          {showEnvironmentPill && item.environmentName ? (
-            <Badge size="sm" variant="outline">
-              <ServerIcon />
-              <span className="max-w-28 truncate">{item.environmentName}</span>
-            </Badge>
-          ) : null}
-          {item.projectName ? (
-            <span className="max-w-36 truncate text-xs text-muted-foreground">
-              {item.projectName}
+      <div className="flex items-start gap-2">
+        <StatusIcon aria-hidden className={cn("mt-0.5 size-3.5 shrink-0", iconClassName)} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpen}
+              className="min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:underline"
+            >
+              {item.thread.title || gt`Untitled thread`}
+            </button>
+            {item.isUnread && !item.needsAttention ? (
+              <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label={gt`Unread`} />
+            ) : null}
+            <span className="shrink-0 text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
+              <RelativeTime timestamp={item.eventAtIso} />
             </span>
-          ) : null}
-          {item.thread.branch ? (
-            <span className="inline-flex max-w-32 items-center gap-1 truncate text-xs text-muted-foreground/80">
-              <GitBranchIcon className="size-3 shrink-0" />
-              <span className="truncate">{item.thread.branch}</span>
-            </span>
-          ) : null}
-          {item.pullRequest ? (
-            <Badge size="sm" variant="outline">
-              <PullRequestGlyph.pullRequest />
-              <span>#{item.pullRequest.number}</span>
-            </Badge>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-          {durationLabel ? <span>{durationLabel}</span> : null}
-          {durationLabel ? <span aria-hidden>·</span> : null}
-          <span>{relativeLabel}</span>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={onOpen}
-        className="mt-1.5 block w-full cursor-pointer text-left text-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:underline"
-      >
-        <span className="line-clamp-1">{item.thread.title || gt`Untitled thread`}</span>
-      </button>
-
-      <div className="mt-2">
-        {recapState.status === "loading" ? (
-          <div className="flex flex-col gap-1.5 py-0.5">
-            <Skeleton className="h-3.5 w-11/12" />
-            <Skeleton className="h-3.5 w-3/4" />
           </div>
-        ) : recapState.status === "ready" ? (
-          expanded && recapState.recap.fullMarkdown ? (
-            <div className="max-h-72 overflow-y-auto rounded-lg border border-border/60 bg-background/70 p-2.5 text-xs">
-              <ChatMarkdown
-                text={recapState.recap.fullMarkdown}
-                cwd={projectCwd}
-                environmentId={item.thread.environmentId}
-                threadRef={scopeThreadRef(item.thread.environmentId, item.thread.id)}
-              />
-            </div>
-          ) : recapState.recap.excerpt ? (
-            <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-              {recapState.recap.excerpt}
-            </p>
-          ) : (
-            <p className="text-xs italic text-muted-foreground/75">
-              {gt`No assistant summary available for this run.`}
-            </p>
-          )
-        ) : (
-          <p className="text-xs italic text-muted-foreground/75">
-            {item.thread.runtime?.lastError?.trim() || gt`Open thread to view full details.`}
-          </p>
-        )}
-      </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <Button size="xs" variant="secondary" onClick={onOpen}>
-            <ExternalLinkIcon />
-            {gt`Open`}
-          </Button>
-          {hasExpandableMarkdown ? (
-            <Button size="xs" variant="ghost-muted" onClick={onToggleExpand}>
-              {expanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
-              {expanded ? gt`Less` : gt`Full reply`}
-            </Button>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-0.5">
-          {!item.needsAttention ? (
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  aria-label={item.isUnread ? gt`Mark as read` : gt`Mark as unread`}
-                  onClick={onToggleRead}
-                />
-              }
-              label={item.isUnread ? gt`Mark read (m)` : gt`Mark unread (m)`}
+          <div className="mt-0.5 flex min-h-6 items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">
+              <span className={textClassName}>{statusLabel}</span>
+              {item.projectName ? (
+                <span className="max-w-36 truncate">{item.projectName}</span>
+              ) : null}
+              {item.thread.branch ? (
+                <span className="inline-flex max-w-28 items-center gap-0.5 truncate">
+                  <GitBranchIcon aria-hidden className="size-2.5 shrink-0" />
+                  <span className="truncate">{item.thread.branch}</span>
+                </span>
+              ) : null}
+              {item.pullRequest ? (
+                <span className="inline-flex items-center gap-0.5 tabular-nums">
+                  <PullRequestGlyph.pullRequest className="size-2.5 shrink-0" />
+                  <span>#{item.pullRequest.number}</span>
+                </span>
+              ) : null}
+              {showEnvironmentName && item.environmentName ? (
+                <span className="inline-flex max-w-24 items-center gap-0.5 truncate">
+                  <ServerIcon aria-hidden className="size-2.5 shrink-0" />
+                  <span className="truncate">{item.environmentName}</span>
+                </span>
+              ) : null}
+              {durationLabel ? <span className="tabular-nums">{durationLabel}</span> : null}
+            </div>
+
+            <div
+              className={cn(
+                "flex shrink-0 items-center gap-0.5 transition-opacity",
+                selected
+                  ? "opacity-100"
+                  : "opacity-0 group-focus-within/catchup-row:opacity-100 group-hover/catchup-row:opacity-100",
+              )}
             >
-              {item.isUnread ? <MailOpenIcon /> : <MailIcon />}
-            </SharedTooltipTrigger>
-          ) : null}
-          <SharedTooltipTrigger
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                aria-label={item.isSettled ? gt`Move to Active` : gt`Settle thread`}
-                onClick={onToggleSettle}
-              />
-            }
-            label={item.isSettled ? gt`Unsettle (e)` : gt`Settle (e)`}
-          >
-            {item.isSettled ? <ArchiveRestoreIcon /> : <CheckIcon />}
-          </SharedTooltipTrigger>
-          {item.isDismissed ? (
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  aria-label={gt`Restore notification`}
-                  onClick={onRestore}
-                />
-              }
-              label={gt`Restore (d)`}
-            >
-              <RotateCcwIcon />
-            </SharedTooltipTrigger>
-          ) : (
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost-muted"
-                  aria-label={gt`Dismiss from catch-up`}
-                  onClick={onDismiss}
-                />
-              }
-              label={gt`Dismiss (d)`}
-            >
-              <XIcon />
-            </SharedTooltipTrigger>
-          )}
+              {hasExpandableMarkdown ? (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={expanded ? gt`Collapse reply` : gt`Expand full reply`}
+                      onClick={onToggleExpand}
+                    />
+                  }
+                  label={expanded ? gt`Collapse (Space)` : gt`Full reply (Space)`}
+                >
+                  {expanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                </SharedTooltipTrigger>
+              ) : null}
+              {!item.needsAttention ? (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={item.isUnread ? gt`Mark as read` : gt`Mark as unread`}
+                      onClick={onToggleRead}
+                    />
+                  }
+                  label={item.isUnread ? gt`Mark read (m)` : gt`Mark unread (m)`}
+                >
+                  {item.isUnread ? <MailOpenIcon /> : <MailIcon />}
+                </SharedTooltipTrigger>
+              ) : null}
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    aria-label={item.isSettled ? gt`Move to Active` : gt`Settle thread`}
+                    onClick={onToggleSettle}
+                  />
+                }
+                label={item.isSettled ? gt`Unsettle (e)` : gt`Settle (e)`}
+              >
+                {item.isSettled ? <ArchiveRestoreIcon /> : <CheckIcon />}
+              </SharedTooltipTrigger>
+              {item.isDismissed ? (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={gt`Restore notification`}
+                      onClick={onRestore}
+                    />
+                  }
+                  label={gt`Restore (d)`}
+                >
+                  <RotateCcwIcon />
+                </SharedTooltipTrigger>
+              ) : (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={gt`Dismiss from catch-up`}
+                      onClick={onDismiss}
+                    />
+                  }
+                  label={gt`Dismiss (d)`}
+                >
+                  <XIcon />
+                </SharedTooltipTrigger>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-1">
+            {recapState.status === "loading" ? (
+              <div className="flex flex-col gap-1 py-0.5">
+                <Skeleton className="h-3 w-11/12" />
+                <Skeleton className="h-3 w-3/4" />
+              </div>
+            ) : recapState.status === "ready" ? (
+              expanded && recapState.recap.fullMarkdown ? (
+                <div className="mt-1.5 border-l-2 border-border pl-3 text-xs">
+                  <ScrollArea scrollFade focusRing={false} className="max-h-72">
+                    <div className="min-w-0 pr-2">
+                      <ChatMarkdown
+                        text={recapState.recap.fullMarkdown}
+                        cwd={projectCwd}
+                        environmentId={item.thread.environmentId}
+                        threadRef={scopeThreadRef(item.thread.environmentId, item.thread.id)}
+                      />
+                    </div>
+                  </ScrollArea>
+                </div>
+              ) : recapState.recap.excerpt ? (
+                <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                  {recapState.recap.excerpt}
+                </p>
+              ) : null
+            ) : item.thread.runtime?.lastError?.trim() ? (
+              <p className="line-clamp-2 text-xs text-destructive/90">
+                {item.thread.runtime.lastError.trim()}
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>
@@ -349,17 +383,14 @@ function CatchUpSheetContent() {
   const localVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);
   const acknowledgeThreadVisited = useAcknowledgeThreadWoke();
   const { markThreadUnread, settleThread, unsettleThread } = useThreadActions();
+  const nowMinute = useNowMinute();
+  const parsedNowMs = Date.parse(nowMinute);
+  const nowMs = Number.isFinite(parsedNowMs) ? parsedNowMs : 0;
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [approvalSort, setApprovalSort] = useState<ApprovalQueueSort>("oldest");
   const listRef = useRef<HTMLDivElement>(null);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh relative timestamps every 30s while sheet is open
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const projectByKey = new Map(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project] as const),
@@ -382,6 +413,7 @@ function CatchUpSheetContent() {
     resolveEnvironmentName: (envId) => environmentNameById.get(envId) ?? null,
   });
 
+  const isApprovalsMode = mode === "approvals";
   const activeSelectedIndex = (() => {
     if (queue.items.length === 0) return -1;
     if (selectedKey === null) return 0;
@@ -440,63 +472,88 @@ function CatchUpSheetContent() {
     }
   };
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keyboard triage shortcuts while Catch-Up sheet is open
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
-      ) {
-        return;
+  const scrollRowIntoView = (key: string) => {
+    const container = listRef.current;
+    if (!container) return;
+    const rows = container.querySelectorAll<HTMLElement>("[data-catch-up-row]");
+    for (const row of rows) {
+      if (row.dataset.catchUpRow === key) {
+        row.scrollIntoView({ block: "nearest" });
+        break;
       }
+    }
+  };
 
-      if (event.key === "ArrowDown" || event.key === "j") {
-        if (queue.items.length === 0) return;
-        event.preventDefault();
-        const nextIndex = Math.min(queue.items.length - 1, activeSelectedIndex + 1);
-        const nextItem = queue.items[nextIndex];
-        if (nextItem) setSelectedKey(nextItem.key);
-        return;
+  const handleTriageKeyDown = useStableCallback((event: KeyboardEvent) => {
+    if (isApprovalsMode || event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+    ) {
+      return;
+    }
+    const isInteractiveControlFocused =
+      target instanceof HTMLElement &&
+      target.closest("button, a, [role='menuitem'], [role='menuitemradio'], [role='tab']") !== null;
+
+    if (event.key === "ArrowDown" || event.key === "j") {
+      if (isInteractiveControlFocused && event.key === "ArrowDown") return;
+      if (queue.items.length === 0) return;
+      event.preventDefault();
+      const nextIndex = Math.min(queue.items.length - 1, activeSelectedIndex + 1);
+      const nextItem = queue.items[nextIndex];
+      if (nextItem) {
+        setSelectedKey(nextItem.key);
+        scrollRowIntoView(nextItem.key);
       }
-      if (event.key === "ArrowUp" || event.key === "k") {
-        if (queue.items.length === 0) return;
-        event.preventDefault();
-        const prevIndex = Math.max(0, activeSelectedIndex - 1);
-        const prevItem = queue.items[prevIndex];
-        if (prevItem) setSelectedKey(prevItem.key);
-        return;
+      return;
+    }
+    if (event.key === "ArrowUp" || event.key === "k") {
+      if (isInteractiveControlFocused && event.key === "ArrowUp") return;
+      if (queue.items.length === 0) return;
+      event.preventDefault();
+      const prevIndex = Math.max(0, activeSelectedIndex - 1);
+      const prevItem = queue.items[prevIndex];
+      if (prevItem) {
+        setSelectedKey(prevItem.key);
+        scrollRowIntoView(prevItem.key);
       }
-      if (!selectedItem) return;
-      if (event.key === "Enter") {
+      return;
+    }
+    if (!selectedItem) return;
+    if (event.key === "Enter") {
+      if (isInteractiveControlFocused) return;
+      event.preventDefault();
+      openThread(selectedItem);
+    } else if (event.key === " ") {
+      if (isInteractiveControlFocused) return;
+      event.preventDefault();
+      toggleExpand(selectedItem.key);
+    } else if (event.key === "m") {
+      if (!selectedItem.needsAttention) {
         event.preventDefault();
-        openThread(selectedItem);
-      } else if (event.key === " ") {
-        event.preventDefault();
-        toggleExpand(selectedItem.key);
-      } else if (event.key === "m") {
-        if (!selectedItem.needsAttention) {
-          event.preventDefault();
-          toggleRead(selectedItem);
-        }
-      } else if (event.key === "e") {
-        event.preventDefault();
-        toggleSettle(selectedItem);
-      } else if (event.key === "d") {
-        event.preventDefault();
-        if (selectedItem.isDismissed) {
-          undismissThread(selectedItem.key);
-        } else {
-          dismissThread(selectedItem.key, selectedItem.eventAtIso);
-        }
+        toggleRead(selectedItem);
       }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    } else if (event.key === "e") {
+      event.preventDefault();
+      toggleSettle(selectedItem);
+    } else if (event.key === "d") {
+      event.preventDefault();
+      if (selectedItem.isDismissed) {
+        undismissThread(selectedItem.key);
+      } else {
+        dismissThread(selectedItem.key, selectedItem.eventAtIso);
+      }
+    }
   });
 
-  const isApprovalsMode = mode === "approvals";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes window keydown for Catch-Up list triage while the sheet is open
+  useEffect(() => {
+    window.addEventListener("keydown", handleTriageKeyDown);
+    return () => window.removeEventListener("keydown", handleTriageKeyDown);
+  }, [handleTriageKeyDown]);
+
   const markableUnreadCount = isApprovalsMode
     ? 0
     : queue.items.filter((item) => item.isUnread && !item.needsAttention).length;
@@ -514,8 +571,8 @@ function CatchUpSheetContent() {
   }> = [
     { value: "unread", label: gt`Unread`, count: queue.unreadCount },
     { value: "approvals", label: gt`Approvals`, count: pendingApprovalCount },
-    { value: "recent", label: gt`Recent`, count: queue.recentSettledCount },
     { value: "attention", label: gt`Attention`, count: queue.attentionCount },
+    { value: "recent", label: gt`Recent`, count: queue.recentSettledCount },
   ];
 
   const windowOptions: ReadonlyArray<{ readonly value: CatchUpWindow; readonly label: string }> = [
@@ -523,8 +580,10 @@ function CatchUpSheetContent() {
     { value: "1h", label: gt`1h` },
     { value: "4h", label: gt`4h` },
     { value: "today", label: gt`Today` },
-    { value: "all", label: gt`All` },
+    { value: "all", label: gt`All time` },
   ];
+  const activeWindowLabel =
+    windowOptions.find((option) => option.value === timeWindow)?.label ?? gt`All time`;
 
   const environmentFilterOptions = isApprovalsMode
     ? environmentIdentities.map((identity) => ({
@@ -533,120 +592,160 @@ function CatchUpSheetContent() {
         count: null as number | null,
       }))
     : queue.environmentOptions;
+  const activeEnvironmentLabel =
+    environmentId === "all"
+      ? gt`All machines`
+      : (environmentNameById.get(environmentId) ?? environmentId);
+
+  const headerCount = isApprovalsMode ? pendingApprovalCount : queue.unreadCount;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SheetHeader>
-        <div className="flex items-start justify-between gap-3 pr-8">
-          <div className="min-w-0">
-            <SheetTitle>
-              <span className="inline-flex items-center gap-2">
-                {isApprovalsMode ? (
-                  <ShieldQuestionIcon className="size-4 text-warning-foreground" />
-                ) : (
-                  <BellIcon className="size-4 text-muted-foreground" />
-                )}
-                <span>{isApprovalsMode ? gt`Approval Queue` : gt`Catch-Up Queue`}</span>
-                {isApprovalsMode ? (
-                  pendingApprovalCount > 0 ? (
-                    <Badge size="sm" variant="warning">
-                      {pendingApprovalCount}
-                    </Badge>
-                  ) : null
-                ) : queue.unreadCount > 0 ? (
-                  <Badge size="sm" variant="default">
-                    {queue.unreadCount}
-                  </Badge>
-                ) : null}
-              </span>
-            </SheetTitle>
-            <SheetDescription>
-              {isApprovalsMode
-                ? gt`Approve, decline, or redirect blocked agents and subagents across all connected machines.`
-                : gt`Review threads that finished, settled, or requested input while you were away.`}
-            </SheetDescription>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {markableUnreadCount > 0 ? (
-              <Button size="xs" variant="outline" onClick={markAllVisibleRead}>
-                <CheckCheckIcon />
-                {gt`Mark all read`}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1 rounded-lg bg-muted/60 p-0.5">
-            {modeTabs.map((tab) => (
-              <Button
-                key={tab.value}
-                size="xs"
-                variant={mode === tab.value ? "secondary" : "ghost-muted"}
-                onClick={() => setMode(tab.value)}
-              >
-                <span>{tab.label}</span>
-                {tab.value !== "recent" && tab.count > 0 ? (
-                  <span className="text-2xs opacity-75 tabular-nums">{tab.count}</span>
-                ) : null}
-              </Button>
-            ))}
-          </div>
-
-          {isApprovalsMode ? null : (
-            <div className="inline-flex items-center gap-0.5">
-              {windowOptions.map((option) => (
-                <Button
-                  key={option.value}
-                  size="micro"
-                  variant={timeWindow === option.value ? "secondary" : "ghost-muted"}
-                  onClick={() => setTimeWindow(option.value)}
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {showEnvironmentFilter ? (
-          <div className="flex flex-wrap items-center gap-1">
-            <Button
-              size="micro"
-              variant={environmentId === "all" ? "secondary" : "ghost-muted"}
-              onClick={() => setEnvironmentId("all")}
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm font-medium text-foreground">
+            {isApprovalsMode ? gt`Approvals` : gt`Catch-Up`}
+          </span>
+          {headerCount > 0 ? (
+            <span
+              className={cn(
+                "text-xs tabular-nums",
+                isApprovalsMode ? "font-medium text-warning-foreground" : "text-muted-foreground",
+              )}
             >
-              {gt`All machines`}
+              {headerCount}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {markableUnreadCount > 0 ? (
+            <Button size="xs" variant="ghost-muted" onClick={markAllVisibleRead}>
+              <CheckCheckIcon />
+              {gt`Mark all read`}
             </Button>
-            {environmentFilterOptions.map((option) => (
+          ) : null}
+          <SharedTooltipTrigger
+            render={
               <Button
-                key={option.environmentId}
-                size="micro"
-                variant={environmentId === option.environmentId ? "secondary" : "ghost-muted"}
-                onClick={() => setEnvironmentId(option.environmentId)}
-              >
-                <ServerIcon />
-                <span>{option.label}</span>
-                {option.count !== null ? (
-                  <span className="opacity-70 tabular-nums">{option.count}</span>
-                ) : null}
-              </Button>
-            ))}
-          </div>
-        ) : null}
-      </SheetHeader>
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt({ context: "button, closes the panel" })`Close`}
+                onClick={closeCatchUp}
+              />
+            }
+            label={gt({ context: "button, closes the panel" })`Close`}
+          >
+            <XIcon />
+          </SharedTooltipTrigger>
+        </div>
+      </div>
 
-      <Separator />
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2">
+        <ToggleGroup
+          variant="segmented"
+          value={[mode]}
+          onValueChange={(nextValues) => {
+            const next = nextValues[0] as CatchUpMode | undefined;
+            if (next) setMode(next);
+          }}
+        >
+          {modeTabs.map((tab) => (
+            <Toggle key={tab.value} value={tab.value}>
+              <span>{tab.label}</span>
+              {tab.value !== "recent" && tab.count > 0 ? (
+                <span
+                  className={cn(
+                    "text-2xs tabular-nums",
+                    tab.value === "approvals" ? "text-warning-foreground" : "opacity-70",
+                  )}
+                >
+                  {tab.count}
+                </span>
+              ) : null}
+            </Toggle>
+          ))}
+        </ToggleGroup>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div ref={listRef} className="flex flex-col gap-2.5 p-4">
+        <div className="flex shrink-0 items-center gap-1">
           {isApprovalsMode ? (
-            <ApprovalQueuePanel
-              environmentId={environmentId}
-              nowMs={nowMs}
-              onCloseSheet={closeCatchUp}
-            />
-          ) : queue.items.length === 0 ? (
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              onClick={() =>
+                setApprovalSort((current) => (current === "oldest" ? "newest" : "oldest"))
+              }
+            >
+              <ArrowDownUpIcon />
+              {approvalSort === "oldest" ? gt`Oldest` : gt`Newest`}
+            </Button>
+          ) : (
+            <Menu>
+              <MenuTrigger
+                aria-label={gt`Time window: ${{ window: activeWindowLabel }}`}
+                render={<Button size="xs" variant="ghost-muted" />}
+              >
+                <span>{activeWindowLabel}</span>
+                <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground/70" />
+              </MenuTrigger>
+              <MenuPopup align="end" side="bottom">
+                <MenuRadioGroup
+                  value={timeWindow}
+                  onValueChange={(next) => setTimeWindow(next as CatchUpWindow)}
+                >
+                  {windowOptions.map((option) => (
+                    <MenuRadioItem key={option.value} value={option.value}>
+                      {option.label}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </MenuPopup>
+            </Menu>
+          )}
+
+          {showEnvironmentFilter ? (
+            <Menu>
+              <MenuTrigger
+                aria-label={gt`Machine: ${{ machine: activeEnvironmentLabel }}`}
+                render={<Button size="xs" variant="ghost-muted" />}
+              >
+                <ServerIcon aria-hidden className="size-3" />
+                <span className="max-w-24 truncate">{activeEnvironmentLabel}</span>
+                <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground/70" />
+              </MenuTrigger>
+              <MenuPopup align="end" side="bottom">
+                <MenuRadioGroup
+                  value={environmentId}
+                  onValueChange={(next) => setEnvironmentId(next as EnvironmentId | "all")}
+                >
+                  <MenuRadioItem value="all">{gt`All machines`}</MenuRadioItem>
+                  {environmentFilterOptions.map((option) => (
+                    <MenuRadioItem key={option.environmentId} value={option.environmentId}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate">{option.label}</span>
+                        {option.count !== null ? (
+                          <span className="ml-auto text-2xs text-muted-foreground tabular-nums">
+                            {option.count}
+                          </span>
+                        ) : null}
+                      </span>
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </MenuPopup>
+            </Menu>
+          ) : null}
+        </div>
+      </div>
+
+      <ScrollArea scrollFade focusRing={false} className="min-h-0 flex-1">
+        {isApprovalsMode ? (
+          <ApprovalQueuePanel
+            environmentId={environmentId}
+            sort={approvalSort}
+            onCloseSheet={closeCatchUp}
+          />
+        ) : queue.items.length === 0 ? (
+          <div className="px-4 py-10">
             <Empty size="compact">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -671,16 +770,17 @@ function CatchUpSheetContent() {
                 </Button>
               ) : null}
             </Empty>
-          ) : (
-            queue.items.map((item, index) => (
-              <CatchUpQueueCard
+          </div>
+        ) : (
+          <div ref={listRef} role="list" className="divide-y divide-border/60">
+            {queue.items.map((item, index) => (
+              <CatchUpQueueRow
                 key={item.key}
                 item={item}
                 index={index}
                 selected={index === activeSelectedIndex}
                 expanded={expandedKeys.has(item.key)}
-                showEnvironmentPill={environmentIdentities.length > 1}
-                nowMs={nowMs}
+                showEnvironmentName={environmentIdentities.length > 1}
                 onSelect={() => setSelectedKey(item.key)}
                 onToggleExpand={() => toggleExpand(item.key)}
                 onOpen={() => openThread(item)}
@@ -693,16 +793,14 @@ function CatchUpSheetContent() {
                     ?.workspaceRoot
                 }
               />
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </ScrollArea>
 
-      <Separator />
-
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/[0.07] bg-foreground/[0.025] px-4 py-2 text-2xs text-muted-foreground [&_[data-slot=kbd]]:bg-foreground/[0.08] [&_[data-slot=kbd]]:text-foreground [&_[data-slot=kbd]]:ring-0">
         {isApprovalsMode ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <Kbd>{approvalsShortcutLabel}</Kbd>
               <span>{gt`Approvals`}</span>
@@ -713,14 +811,14 @@ function CatchUpSheetContent() {
             </span>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <Kbd>j</Kbd>
               <Kbd>k</Kbd>
               <span>{gt`Navigate`}</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <Kbd>Enter</Kbd>
+              <Kbd>↵</Kbd>
               <span>{gt`Open`}</span>
             </span>
             <span className="inline-flex items-center gap-1">
@@ -730,9 +828,6 @@ function CatchUpSheetContent() {
             <span className="inline-flex items-center gap-1">
               <Kbd>d</Kbd>
               <span>{gt`Dismiss`}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Kbd>{shortcutLabel}</Kbd>
             </span>
           </div>
         )}
@@ -746,7 +841,7 @@ function CatchUpSheetContent() {
             >
               {showDismissed
                 ? gt`Hide dismissed`
-                : gt`Show dismissed (${{ count: queue.dismissedCount }})`}
+                : gt`Dismissed (${{ count: queue.dismissedCount }})`}
             </Button>
             {showDismissed ? (
               <Button size="micro" variant="ghost-muted" onClick={clearDismissed}>
@@ -767,6 +862,8 @@ export function CatchUpSheetHost() {
   const openCatchUp = useCatchUpStore((state) => state.openCatchUp);
   const closeCatchUp = useCatchUpStore((state) => state.closeCatchUp);
   const toggleCatchUp = useCatchUpStore((state) => state.toggleCatchUp);
+  const { durationMs: panelAnimationDurationMs } = usePanelAnimationSettings();
+  const popupRef = useRef<HTMLDivElement>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register global Mod+Shift+U (Catch-Up) and Mod+Shift+Y (Approvals) shortcuts
   useEffect(() => {
@@ -798,13 +895,32 @@ export function CatchUpSheetHost() {
         }
       }
     };
-    window.addEventListener("keydown", handleKeyDown, { capture: true });
-    return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [closeCatchUp, mode, open, openCatchUp, toggleCatchUp]);
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetPopup side="right" variant="inset" className="max-w-xl">
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen, eventDetails) => {
+        if (!nextOpen && eventDetails.reason === "escape-key" && eventDetails.event.repeat) {
+          return eventDetails.cancel();
+        }
+        setOpen(nextOpen);
+      }}
+    >
+      <SheetPopup
+        ref={popupRef}
+        initialFocus={popupRef}
+        transitionDurationMs={panelAnimationDurationMs}
+        side="right"
+        layer="modal"
+        showCloseButton={false}
+        className="max-w-lg wco:mt-(--workspace-topbar-height) wco:h-[calc(100%-var(--workspace-topbar-height))] wco:max-h-[calc(100%-var(--workspace-topbar-height))]"
+      >
+        <SheetHeader className="sr-only">
+          <SheetTitle>{mode === "approvals" ? <T>Approvals</T> : <T>Catch-Up Queue</T>}</SheetTitle>
+        </SheetHeader>
         {open ? <CatchUpSheetContent /> : null}
       </SheetPopup>
     </Sheet>
