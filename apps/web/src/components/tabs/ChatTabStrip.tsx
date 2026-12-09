@@ -353,14 +353,13 @@ function ChatTabStripContent({
       role="tablist"
       aria-label={gt`Open chat tabs`}
       className={cn(
-        "flex h-9 shrink-0 items-center gap-1 border-b border-border/70 bg-background/95 px-2",
+        "flex h-9 shrink-0 items-center gap-1 border-b border-border/70 bg-background/95 pl-2 pr-(--workspace-tabstrip-end)",
         desktopChrome && "drag-region",
-        desktopChrome && "wco:pr-(--workspace-native-controls-inset)",
         COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
       )}
     >
       <div
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         data-drag-region-clipped-no-drag={desktopChrome ? "" : undefined}
       >
         {tabs.map((tab, index) => {
