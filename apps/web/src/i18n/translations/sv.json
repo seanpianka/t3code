@@ -9349,8 +9349,16 @@
   "74302cad49751327": "Neka med feedback",
   "9b3574f611ce2ff5": "No pending approvals",
   "399ea6450e2f3b73": ["Inga väntande godkännanden i ", ["project"], "."],
+  "021a28677d6b39fd": ["Inga väntande godkännanden i de ", ["count"], " valda projekten."],
   "ebdb1bb510b5754a": "Inga väntande godkännanden i det valda projektomfånget.",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "36bfe351df8e3ac3": "Leverantörsprocessen har avslutats. Öppna tråden för att avbryta eller starta om den.",
+  "bfbe1005e1ecdc42": ["Ikappkö (", ["count"], " väntar på godkännande)"],
+  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
+  "1f9459758e17aee4": "Catch-Up Queue",
+  "525352bd5a30c99b": ["Ikappkö (", ["shortcut"], ")"],
+  "0c89e52995d4d0f0": [["count"], " väntar på godkännande (", ["shortcut"], ")"],
+  "13540218591f694b": [["count"], " olästa"],
   "2faee2667bb2bcdf": [
     [
       "count",
@@ -9371,14 +9379,17 @@
       }
     ]
   ],
+  "baba1de37aad6ebd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " objekt i andra projekt"],
+        "other": [["count"], " objekt i andra projekt"]
+      }
+    ]
+  ],
   "74f2a3cac928b01b": "Visa alla",
-  "36bfe351df8e3ac3": "Leverantörsprocessen har avslutats. Öppna tråden för att avbryta eller starta om den.",
-  "bfbe1005e1ecdc42": ["Ikappkö (", ["count"], " väntar på godkännande)"],
-  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
-  "1f9459758e17aee4": "Catch-Up Queue",
-  "525352bd5a30c99b": ["Ikappkö (", ["shortcut"], ")"],
-  "0c89e52995d4d0f0": [["count"], " väntar på godkännande (", ["shortcut"], ")"],
-  "13540218591f694b": [["count"], " olästa"],
   "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "8e4718c779c60cce": "Settled",
@@ -9398,16 +9409,6 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " projekt"],
-        "other": [["count"], " projekt"]
-      }
-    ]
-  ],
   "688fefe633059e3b": "Approvals",
   "7b79d961477d4e6b": "Attention",
   "ac29b0467dc525e8": "Recent",
@@ -9423,8 +9424,11 @@
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "Stäng",
   "d21a23d024863b33": ["Projektomfång: ", ["project"]],
+  "4f5537330803d3ca": ["Projektomfång: ", ["count"], " projekt"],
   "9d1cced693914473": "Projektomfång: Alla projekt",
+  "c1231b32f9415bee": [["count"], " projekt"],
   "d7e611964f5c1844": ["Följ sidopanel (", ["project"], ")"],
+  "04c279d688510dbd": ["Följ sidopanel (", ["count"], " projekt)"],
   "519b5d35bf48ecba": "Äldsta",
   "c1b811c0d252c23e": "Nyaste",
   "78dc9733c8f5b2fa": ["Tidsfönster: ", ["window"]],
@@ -9441,22 +9445,27 @@
     "."
   ],
   "3af0242910b7aef1": ["Inga trådar har slutförts eller avklarats i ", ["project"], "."],
+  "9bb30966358048be": [
+    "Inga olästa slutföranden eller väntande förfrågningar i de ",
+    ["count"],
+    " valda projekten."
+  ],
+  "401b286a2fe0da4d": [
+    "Inga trådar väntar på godkännande, indata eller återställning i de ",
+    ["count"],
+    " valda projekten."
+  ],
+  "b26e43c6dea0023b": [
+    "Inga trådar har slutförts eller avklarats i de ",
+    ["count"],
+    " valda projekten."
+  ],
   "36312733c3be79ed": "Inga matchande objekt i det valda projektomfånget.",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
   "5eb4d07b02e096b4": "No threads are waiting for approval, input, or recovery.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
-  "baba1de37aad6ebd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " objekt i andra projekt"],
-        "other": [["count"], " objekt i andra projekt"]
-      }
-    ]
-  ],
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
@@ -12995,6 +13004,16 @@
   "29d8b88c443dab1f": "Nyligen uppdaterade",
   "b09ad1ea73a1d76c": "Nyaste",
   "ee07a37a7d4fa36f": "Nästa sida misslyckades.",
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt"],
+        "other": [["count"], " projekt"]
+      }
+    ]
+  ],
   "66f919cd9fe92841": "Den här ärendehanteraren kan inte läsas just nu.",
   "487e4bdd845ad99f": "Brödsmulor för ärenden",
   "d1e2a4e443e39c86": "Välj ett ärende först",

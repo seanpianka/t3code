@@ -8594,8 +8594,16 @@
   "74302cad49751327": "附带反馈拒绝",
   "9b3574f611ce2ff5": "No pending approvals",
   "399ea6450e2f3b73": [["project"], " 中没有待处理的审批。"],
+  "021a28677d6b39fd": ["所选的 ", ["count"], " 个项目中没有待处理的审批。"],
   "ebdb1bb510b5754a": "所选项目范围内没有待处理的审批。",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "36bfe351df8e3ac3": "提供方进程已退出。请打开线程以中断或重新启动它。",
+  "bfbe1005e1ecdc42": ["待办队列（", ["count"], " 项等待审批）"],
+  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
+  "1f9459758e17aee4": "Catch-Up Queue",
+  "525352bd5a30c99b": ["待办队列（", ["shortcut"], "）"],
+  "0c89e52995d4d0f0": [["count"], " 项等待审批（", ["shortcut"], "）"],
+  "13540218591f694b": [["count"], " 条未读"],
   "2faee2667bb2bcdf": [
     [
       "count",
@@ -8614,14 +8622,16 @@
       }
     ]
   ],
+  "baba1de37aad6ebd": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["其他项目中有 ", ["count"], " 个项目条目"]
+      }
+    ]
+  ],
   "74f2a3cac928b01b": "全部显示",
-  "36bfe351df8e3ac3": "提供方进程已退出。请打开线程以中断或重新启动它。",
-  "bfbe1005e1ecdc42": ["待办队列（", ["count"], " 项等待审批）"],
-  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
-  "1f9459758e17aee4": "Catch-Up Queue",
-  "525352bd5a30c99b": ["待办队列（", ["shortcut"], "）"],
-  "0c89e52995d4d0f0": [["count"], " 项等待审批（", ["shortcut"], "）"],
-  "13540218591f694b": [["count"], " 条未读"],
   "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "8e4718c779c60cce": "Settled",
@@ -8641,15 +8651,6 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 个项目"]
-      }
-    ]
-  ],
   "688fefe633059e3b": "Approvals",
   "7b79d961477d4e6b": "Attention",
   "ac29b0467dc525e8": "Recent",
@@ -8665,8 +8666,11 @@
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "关闭",
   "d21a23d024863b33": ["项目范围：", ["project"]],
+  "4f5537330803d3ca": ["项目范围：", ["count"], " 个项目"],
   "9d1cced693914473": "项目范围：所有项目",
+  "c1231b32f9415bee": [["count"], " 个项目"],
   "d7e611964f5c1844": ["跟随侧边栏（", ["project"], "）"],
+  "04c279d688510dbd": ["跟随侧边栏（", ["count"], " 个项目）"],
   "519b5d35bf48ecba": "最早",
   "c1b811c0d252c23e": "最新",
   "78dc9733c8f5b2fa": ["时间范围：", ["window"]],
@@ -8675,21 +8679,15 @@
   "4ad5e6d09faf0e63": [["project"], " 中没有未读完成或待处理的请求。"],
   "3f1e5af4dae466b9": [["project"], " 中没有等待审批、输入或恢复的会话。"],
   "3af0242910b7aef1": [["project"], " 中没有已完成或已处理的会话。"],
+  "9bb30966358048be": ["所选的 ", ["count"], " 个项目中没有未读完成或待处理的请求。"],
+  "401b286a2fe0da4d": ["所选的 ", ["count"], " 个项目中没有等待审批、输入或恢复的会话。"],
+  "b26e43c6dea0023b": ["所选的 ", ["count"], " 个项目中没有已完成或已处理的会话。"],
   "36312733c3be79ed": "所选项目范围内没有匹配项。",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
   "5eb4d07b02e096b4": "No threads are waiting for approval, input, or recovery.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
-  "baba1de37aad6ebd": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["其他项目中有 ", ["count"], " 个项目条目"]
-      }
-    ]
-  ],
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
@@ -12065,6 +12063,15 @@
   "29d8b88c443dab1f": "最近更新",
   "b09ad1ea73a1d76c": "最新",
   "ee07a37a7d4fa36f": "下一页加载失败。",
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个项目"]
+      }
+    ]
+  ],
   "66f919cd9fe92841": "暂时无法读取此跟踪器。",
   "487e4bdd845ad99f": "issue 导航路径",
   "d1e2a4e443e39c86": "请先选择一个 issue",

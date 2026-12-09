@@ -9433,8 +9433,16 @@
   "74302cad49751327": "Recusar com feedback",
   "9b3574f611ce2ff5": "No pending approvals",
   "399ea6450e2f3b73": ["Nenhuma aprovação pendente em ", ["project"], "."],
+  "021a28677d6b39fd": ["Nenhuma aprovação pendente nos ", ["count"], " projetos selecionados."],
   "ebdb1bb510b5754a": "Nenhuma aprovação pendente no escopo de projeto selecionado.",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "36bfe351df8e3ac3": "O processo do provedor foi encerrado. Abra a conversa para interrompê-lo ou reiniciá-lo.",
+  "bfbe1005e1ecdc42": ["Fila de atualizações (", ["count"], " aguardando aprovação)"],
+  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
+  "1f9459758e17aee4": "Catch-Up Queue",
+  "525352bd5a30c99b": ["Fila de atualizações (", ["shortcut"], ")"],
+  "0c89e52995d4d0f0": [["count"], " aguardando aprovação (", ["shortcut"], ")"],
+  "13540218591f694b": [["count"], " não lidas"],
   "2faee2667bb2bcdf": [
     [
       "count",
@@ -9455,14 +9463,17 @@
       }
     ]
   ],
+  "baba1de37aad6ebd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item em outros projetos"],
+        "other": [["count"], " itens em outros projetos"]
+      }
+    ]
+  ],
   "74f2a3cac928b01b": "Mostrar tudo",
-  "36bfe351df8e3ac3": "O processo do provedor foi encerrado. Abra a conversa para interrompê-lo ou reiniciá-lo.",
-  "bfbe1005e1ecdc42": ["Fila de atualizações (", ["count"], " aguardando aprovação)"],
-  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
-  "1f9459758e17aee4": "Catch-Up Queue",
-  "525352bd5a30c99b": ["Fila de atualizações (", ["shortcut"], ")"],
-  "0c89e52995d4d0f0": [["count"], " aguardando aprovação (", ["shortcut"], ")"],
-  "13540218591f694b": [["count"], " não lidas"],
   "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "8e4718c779c60cce": "Settled",
@@ -9482,16 +9493,6 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " projeto"],
-        "other": [["count"], " projetos"]
-      }
-    ]
-  ],
   "688fefe633059e3b": "Approvals",
   "7b79d961477d4e6b": "Attention",
   "ac29b0467dc525e8": "Recent",
@@ -9507,8 +9508,11 @@
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "Fechar",
   "d21a23d024863b33": ["Escopo de projeto: ", ["project"]],
+  "4f5537330803d3ca": ["Escopo de projeto: ", ["count"], " projetos"],
   "9d1cced693914473": "Escopo de projeto: Todos os projetos",
+  "c1231b32f9415bee": [["count"], " projetos"],
   "d7e611964f5c1844": ["Seguir barra lateral (", ["project"], ")"],
+  "04c279d688510dbd": ["Seguir barra lateral (", ["count"], " projetos)"],
   "519b5d35bf48ecba": "Mais antigos",
   "c1b811c0d252c23e": "Mais recentes",
   "78dc9733c8f5b2fa": ["Período: ", ["window"]],
@@ -9521,22 +9525,27 @@
     "."
   ],
   "3af0242910b7aef1": ["Nenhuma thread concluída ou resolvida em ", ["project"], "."],
+  "9bb30966358048be": [
+    "Nenhuma conclusão não lida ou solicitação pendente nos ",
+    ["count"],
+    " projetos selecionados."
+  ],
+  "401b286a2fe0da4d": [
+    "Nenhuma thread aguardando aprovação, entrada ou recuperação nos ",
+    ["count"],
+    " projetos selecionados."
+  ],
+  "b26e43c6dea0023b": [
+    "Nenhuma thread concluída ou resolvida nos ",
+    ["count"],
+    " projetos selecionados."
+  ],
   "36312733c3be79ed": "Nenhum item correspondente no escopo de projeto selecionado.",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
   "5eb4d07b02e096b4": "No threads are waiting for approval, input, or recovery.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
-  "baba1de37aad6ebd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " item em outros projetos"],
-        "other": [["count"], " itens em outros projetos"]
-      }
-    ]
-  ],
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
@@ -13079,6 +13088,16 @@
   "29d8b88c443dab1f": "Atualizados recentemente",
   "b09ad1ea73a1d76c": "Mais recentes",
   "ee07a37a7d4fa36f": "Falha ao carregar a próxima página.",
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projeto"],
+        "other": [["count"], " projetos"]
+      }
+    ]
+  ],
   "66f919cd9fe92841": "Não é possível ler este rastreador agora.",
   "487e4bdd845ad99f": "Trilha das issues",
   "d1e2a4e443e39c86": "Selecione uma issue primeiro",

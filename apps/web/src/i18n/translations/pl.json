@@ -10350,8 +10350,16 @@
   "74302cad49751327": "Odrzuć z uwagami",
   "9b3574f611ce2ff5": "No pending approvals",
   "399ea6450e2f3b73": ["Brak oczekujących zatwierdzeń w ", ["project"], "."],
+  "021a28677d6b39fd": ["Brak oczekujących zatwierdzeń w ", ["count"], " wybranych projektach."],
   "ebdb1bb510b5754a": "Brak oczekujących zatwierdzeń w wybranym zakresie projektów.",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "36bfe351df8e3ac3": "Proces dostawcy zakończył działanie. Otwórz wątek, aby go przerwać lub uruchomić ponownie.",
+  "bfbe1005e1ecdc42": ["Kolejka zaległości (", ["count"], " oczekuje na zatwierdzenie)"],
+  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
+  "1f9459758e17aee4": "Catch-Up Queue",
+  "525352bd5a30c99b": ["Kolejka zaległości (", ["shortcut"], ")"],
+  "0c89e52995d4d0f0": [["count"], " oczekuje na zatwierdzenie (", ["shortcut"], ")"],
+  "13540218591f694b": [["count"], " nieprzeczytanych"],
   "2faee2667bb2bcdf": [
     [
       "count",
@@ -10376,14 +10384,19 @@
       }
     ]
   ],
+  "baba1de37aad6ebd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " element w innych projektach"],
+        "few": [["count"], " elementy w innych projektach"],
+        "many": [["count"], " elementów w innych projektach"],
+        "other": [["count"], " elementów w innych projektach"]
+      }
+    ]
+  ],
   "74f2a3cac928b01b": "Pokaż wszystkie",
-  "36bfe351df8e3ac3": "Proces dostawcy zakończył działanie. Otwórz wątek, aby go przerwać lub uruchomić ponownie.",
-  "bfbe1005e1ecdc42": ["Kolejka zaległości (", ["count"], " oczekuje na zatwierdzenie)"],
-  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
-  "1f9459758e17aee4": "Catch-Up Queue",
-  "525352bd5a30c99b": ["Kolejka zaległości (", ["shortcut"], ")"],
-  "0c89e52995d4d0f0": [["count"], " oczekuje na zatwierdzenie (", ["shortcut"], ")"],
-  "13540218591f694b": [["count"], " nieprzeczytanych"],
   "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "8e4718c779c60cce": "Settled",
@@ -10403,18 +10416,6 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " projekty"],
-        "many": [["count"], " projektów"],
-        "one": [["count"], " projekt"],
-        "other": [["count"], " projektów"]
-      }
-    ]
-  ],
   "688fefe633059e3b": "Approvals",
   "7b79d961477d4e6b": "Attention",
   "ac29b0467dc525e8": "Recent",
@@ -10430,8 +10431,11 @@
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "Zamknij",
   "d21a23d024863b33": ["Zakres projektu: ", ["project"]],
+  "4f5537330803d3ca": ["Zakres projektu: ", ["count"], " proj."],
   "9d1cced693914473": "Zakres projektu: Wszystkie projekty",
+  "c1231b32f9415bee": [["count"], " proj."],
   "d7e611964f5c1844": ["Podążaj za paskiem bocznym (", ["project"], ")"],
+  "04c279d688510dbd": ["Podążaj za paskiem bocznym (", ["count"], " proj.)"],
   "519b5d35bf48ecba": "Najstarsze",
   "c1b811c0d252c23e": "Najnowsze",
   "78dc9733c8f5b2fa": ["Zakres czasu: ", ["window"]],
@@ -10448,24 +10452,27 @@
     "."
   ],
   "3af0242910b7aef1": ["Żaden wątek nie został ukończony ani zamknięty w ", ["project"], "."],
+  "9bb30966358048be": [
+    "Brak nieprzeczytanych ukończeń lub oczekujących żądań w ",
+    ["count"],
+    " wybranych projektach."
+  ],
+  "401b286a2fe0da4d": [
+    "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
+    ["count"],
+    " wybranych projektach."
+  ],
+  "b26e43c6dea0023b": [
+    "Żaden wątek nie został ukończony ani zamknięty w ",
+    ["count"],
+    " wybranych projektach."
+  ],
   "36312733c3be79ed": "Brak pasujących elementów w wybranym zakresie projektów.",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
   "5eb4d07b02e096b4": "No threads are waiting for approval, input, or recovery.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
-  "baba1de37aad6ebd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " element w innych projektach"],
-        "few": [["count"], " elementy w innych projektach"],
-        "many": [["count"], " elementów w innych projektach"],
-        "other": [["count"], " elementów w innych projektach"]
-      }
-    ]
-  ],
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
@@ -14139,6 +14146,18 @@
   "29d8b88c443dab1f": "Ostatnio zaktualizowane",
   "b09ad1ea73a1d76c": "Najnowsze",
   "ee07a37a7d4fa36f": "Nie udało się wczytać następnej strony.",
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " projekty"],
+        "many": [["count"], " projektów"],
+        "one": [["count"], " projekt"],
+        "other": [["count"], " projektów"]
+      }
+    ]
+  ],
   "66f919cd9fe92841": "Tego trackera nie można teraz odczytać.",
   "487e4bdd845ad99f": "Ścieżka zgłoszeń",
   "d1e2a4e443e39c86": "Najpierw wybierz zgłoszenie",

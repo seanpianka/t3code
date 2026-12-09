@@ -8806,8 +8806,16 @@
   "74302cad49751327": "피드백과 함께 거절",
   "9b3574f611ce2ff5": "No pending approvals",
   "399ea6450e2f3b73": [["project"], "에 대기 중인 승인이 없습니다."],
+  "021a28677d6b39fd": ["선택한 ", ["count"], "개 프로젝트에 대기 중인 승인이 없습니다."],
   "ebdb1bb510b5754a": "선택한 프로젝트 범위에 대기 중인 승인이 없습니다.",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "36bfe351df8e3ac3": "프로바이더 프로세스가 종료되었습니다. 스레드를 열어 중단하거나 다시 시작하세요.",
+  "bfbe1005e1ecdc42": ["확인 대기열 (승인 대기 ", ["count"], "건)"],
+  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
+  "1f9459758e17aee4": "Catch-Up Queue",
+  "525352bd5a30c99b": ["확인 대기열 (", ["shortcut"], ")"],
+  "0c89e52995d4d0f0": ["승인 대기 ", ["count"], "건 (", ["shortcut"], ")"],
+  "13540218591f694b": ["읽지 않음 ", ["count"], "건"],
   "2faee2667bb2bcdf": [
     [
       "count",
@@ -8826,14 +8834,16 @@
       }
     ]
   ],
+  "baba1de37aad6ebd": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["다른 프로젝트에 항목 ", ["count"], "개"]
+      }
+    ]
+  ],
   "74f2a3cac928b01b": "모두 표시",
-  "36bfe351df8e3ac3": "프로바이더 프로세스가 종료되었습니다. 스레드를 열어 중단하거나 다시 시작하세요.",
-  "bfbe1005e1ecdc42": ["확인 대기열 (승인 대기 ", ["count"], "건)"],
-  "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
-  "1f9459758e17aee4": "Catch-Up Queue",
-  "525352bd5a30c99b": ["확인 대기열 (", ["shortcut"], ")"],
-  "0c89e52995d4d0f0": ["승인 대기 ", ["count"], "건 (", ["shortcut"], ")"],
-  "13540218591f694b": ["읽지 않음 ", ["count"], "건"],
   "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "8e4718c779c60cce": "Settled",
@@ -8853,15 +8863,6 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["프로젝트 ", ["count"], "개"]
-      }
-    ]
-  ],
   "688fefe633059e3b": "Approvals",
   "7b79d961477d4e6b": "Attention",
   "ac29b0467dc525e8": "Recent",
@@ -8877,8 +8878,11 @@
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "닫기",
   "d21a23d024863b33": ["프로젝트 범위: ", ["project"]],
+  "4f5537330803d3ca": ["프로젝트 범위: ", ["count"], "개 프로젝트"],
   "9d1cced693914473": "프로젝트 범위: 모든 프로젝트",
+  "c1231b32f9415bee": [["count"], "개 프로젝트"],
   "d7e611964f5c1844": ["사이드바 따르기 (", ["project"], ")"],
+  "04c279d688510dbd": ["사이드바 따르기 (", ["count"], "개 프로젝트)"],
   "519b5d35bf48ecba": "오래된순",
   "c1b811c0d252c23e": "최신순",
   "78dc9733c8f5b2fa": ["기간: ", ["window"]],
@@ -8887,21 +8891,27 @@
   "4ad5e6d09faf0e63": [["project"], "에 읽지 않은 완료 또는 대기 중인 요청이 없습니다."],
   "3f1e5af4dae466b9": [["project"], "에 승인, 입력 또는 복구를 기다리는 스레드가 없습니다."],
   "3af0242910b7aef1": [["project"], "에서 완료되거나 정리된 스레드가 없습니다."],
+  "9bb30966358048be": [
+    "선택한 ",
+    ["count"],
+    "개 프로젝트에 읽지 않은 완료 또는 대기 중인 요청이 없습니다."
+  ],
+  "401b286a2fe0da4d": [
+    "선택한 ",
+    ["count"],
+    "개 프로젝트에 승인, 입력 또는 복구를 기다리는 스레드가 없습니다."
+  ],
+  "b26e43c6dea0023b": [
+    "선택한 ",
+    ["count"],
+    "개 프로젝트에서 완료되거나 정리된 스레드가 없습니다."
+  ],
   "36312733c3be79ed": "선택한 프로젝트 범위에 일치하는 항목이 없습니다.",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
   "5eb4d07b02e096b4": "No threads are waiting for approval, input, or recovery.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
-  "baba1de37aad6ebd": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["다른 프로젝트에 항목 ", ["count"], "개"]
-      }
-    ]
-  ],
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
@@ -12331,6 +12341,15 @@
   "29d8b88c443dab1f": "최근 업데이트순",
   "b09ad1ea73a1d76c": "최신순",
   "ee07a37a7d4fa36f": "다음 페이지를 불러오지 못했습니다.",
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["프로젝트 ", ["count"], "개"]
+      }
+    ]
+  ],
   "66f919cd9fe92841": "지금은 이 트래커를 읽을 수 없습니다.",
   "487e4bdd845ad99f": "이슈 탐색 경로",
   "d1e2a4e443e39c86": "먼저 이슈를 선택하세요",
