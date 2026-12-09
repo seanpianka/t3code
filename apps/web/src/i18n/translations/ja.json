@@ -6360,6 +6360,8 @@
   "b67bb846c01caafa": "前のワークスペース領域にフォーカス",
   "a2f71beae8437a22": "Open Catch-Up queue",
   "0ffbe9fe3661ec07": "Open Approval queue",
+  "0c4bacca70feae15": "Catch-Up を左サイドバーにドック",
+  "a80770aac4db129c": "Catch-Up を右側にドック",
   "48b6adf0eae2fc51": "Toggle fullscreen markdown composer",
   "cdc23d514036b58a": "現在のスレッドを新しいタブで開く",
   "3445cd01c53f005b": "アクティブなタブを複製",
@@ -7579,9 +7581,9 @@
   "a23adc330fb9a3a3": "表示を減らす",
   "1c8202dc72ed807c": "ピン留め済み",
   "3b9253caa570fffe": "アクティブ",
-  "abfca5724188e907": "作業中",
   "738ac7479292dfc6": "スヌーズ中",
   "663f4b255cfd45d7": "対応済み",
+  "abfca5724188e907": "作業中",
   "3fa8f2db539948b2": "読み込み中",
   "b655b62eded46c1a": "以前のスレッドを読み込めませんでした。再試行",
   "08ff4b5e32bc46b8": "一致するプロジェクトはありません。",
@@ -8908,7 +8910,28 @@
   "40be1f58f97e1118": "Send & decline",
   "74302cad49751327": "フィードバック付きで却下",
   "9b3574f611ce2ff5": "No pending approvals",
+  "399ea6450e2f3b73": [["project"], " に保留中の承認はありません。"],
+  "ebdb1bb510b5754a": "選択中のプロジェクト範囲に保留中の承認はありません。",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "2faee2667bb2bcdf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["他のプロジェクトに ", ["count"], " 件 · すべて表示"]
+      }
+    ]
+  ],
+  "4fac926883d6d74a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["他のプロジェクトに ", ["count"], " 件の承認"]
+      }
+    ]
+  ],
+  "74f2a3cac928b01b": "すべて表示",
   "36bfe351df8e3ac3": "プロバイダープロセスが終了しています。スレッドを開いて中断または再起動してください。",
   "bfbe1005e1ecdc42": ["キャッチアップキュー（", ["count"], " 件の承認待ち）"],
   "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
@@ -8935,6 +8958,15 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプロジェクト"]
+      }
+    ]
+  ],
   "688fefe633059e3b": "Approvals",
   "7b79d961477d4e6b": "Attention",
   "ac29b0467dc525e8": "Recent",
@@ -8944,25 +8976,44 @@
   "449d7c48b8113f6a": "今日",
   "3ab4f889a53e08cf": "全期間",
   "77b412babfa42110": "All machines",
+  "03a32036909f17c5": "左サイドバーにドック",
+  "157d29b63b9f14a6": "右側にドック",
   "92341d532699ab0b": "Catch-Up",
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "閉じる",
+  "d21a23d024863b33": ["プロジェクト範囲: ", ["project"]],
+  "9d1cced693914473": "プロジェクト範囲: すべてのプロジェクト",
+  "d7e611964f5c1844": ["サイドバーに連動 (", ["project"], ")"],
   "519b5d35bf48ecba": "古い順",
   "c1b811c0d252c23e": "新しい順",
   "78dc9733c8f5b2fa": ["期間: ", ["window"]],
   "d0f42a068aa97d50": ["マシン: ", ["machine"]],
   "274d58df44f692d0": "All caught up",
+  "4ad5e6d09faf0e63": [["project"], " に未読の完了または保留中のリクエストはありません。"],
+  "3f1e5af4dae466b9": [["project"], " に承認・入力・復旧待ちのスレッドはありません。"],
+  "3af0242910b7aef1": [["project"], " で完了または処理済みのスレッドはありません。"],
+  "36312733c3be79ed": "選択中のプロジェクト範囲に該当する項目はありません。",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
   "5eb4d07b02e096b4": "No threads are waiting for approval, input, or recovery.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
+  "baba1de37aad6ebd": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["他のプロジェクトに ", ["count"], " 件の項目"]
+      }
+    ]
+  ],
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
   "7f375ae755eeaed8": "Hide dismissed",
   "5faa6bbcf9ef7b3a": ["非表示 (", ["count"], ")"],
   "eaa44c884905fdbc": "Restore all",
+  "ad2d8127ca542381": "Catch-Up ペインのサイズを変更",
   "fd9130d465678505": "承認待ち",
   "5faecccbf0bea1d9": "キャッチアップキュー",
   "4ece402ab42212cd": [["seconds"], "秒"],
@@ -12396,7 +12447,6 @@
     ]
   ],
   "c6cd4fa0f73cfbee": "すべてのユーザー",
-  "74f2a3cac928b01b": "すべて表示",
   "012b7628608bc604": "一致するプロジェクトはありません。",
   "af7eb4f9c7f0f575": "フィルター",
   "08247dd39b0c85ff": "担当者",
@@ -12433,15 +12483,6 @@
   "29d8b88c443dab1f": "最近更新",
   "b09ad1ea73a1d76c": "新しい順",
   "ee07a37a7d4fa36f": "次のページを読み込めませんでした。",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 件のプロジェクト"]
-      }
-    ]
-  ],
   "66f919cd9fe92841": "現在このトラッカーを読み取れません。",
   "487e4bdd845ad99f": "Issue のパンくずリスト",
   "d1e2a4e443e39c86": "先に Issue を選択してください",

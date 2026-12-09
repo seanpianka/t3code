@@ -6782,6 +6782,8 @@
   "b67bb846c01caafa": "Vorherigen Arbeitsbereich fokussieren",
   "a2f71beae8437a22": "Open Catch-Up queue",
   "0ffbe9fe3661ec07": "Open Approval queue",
+  "0c4bacca70feae15": "Catch-Up links in der Seitenleiste andocken",
+  "a80770aac4db129c": "Catch-Up rechts andocken",
   "48b6adf0eae2fc51": "Toggle fullscreen markdown composer",
   "cdc23d514036b58a": "Aktuellen Thread in neuem Tab öffnen",
   "3445cd01c53f005b": "Aktiven Tab duplizieren",
@@ -8022,9 +8024,9 @@
   "a23adc330fb9a3a3": "Weniger anzeigen",
   "1c8202dc72ed807c": "Angeheftet",
   "3b9253caa570fffe": "Aktiv",
-  "abfca5724188e907": "In Arbeit",
   "738ac7479292dfc6": "Zurückgestellt",
   "663f4b255cfd45d7": "Erledigt",
+  "abfca5724188e907": "In Arbeit",
   "3fa8f2db539948b2": "Wird geladen",
   "b655b62eded46c1a": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
   "08ff4b5e32bc46b8": "Keine passenden Projekte.",
@@ -9480,7 +9482,30 @@
   "40be1f58f97e1118": "Send & decline",
   "74302cad49751327": "Mit Feedback ablehnen",
   "9b3574f611ce2ff5": "No pending approvals",
+  "399ea6450e2f3b73": ["Keine ausstehenden Freigaben in ", ["project"], "."],
+  "ebdb1bb510b5754a": "Keine ausstehenden Freigaben im ausgewählten Projektbereich.",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "2faee2667bb2bcdf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " in anderen Projekten · Alle anzeigen"],
+        "other": [["count"], " in anderen Projekten · Alle anzeigen"]
+      }
+    ]
+  ],
+  "4fac926883d6d74a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Freigabe in anderen Projekten"],
+        "other": [["count"], " Freigaben in anderen Projekten"]
+      }
+    ]
+  ],
+  "74f2a3cac928b01b": "Alle anzeigen",
   "36bfe351df8e3ac3": "Der Anbieterprozess wurde beendet. Öffne den Thread, um ihn abzubrechen oder neu zu starten.",
   "bfbe1005e1ecdc42": ["Aufhol-Warteschlange (", ["count"], " warten auf Genehmigung)"],
   "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
@@ -9507,6 +9532,16 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Projekt"],
+        "other": [["count"], " Projekte"]
+      }
+    ]
+  ],
   "688fefe633059e3b": "Approvals",
   "7b79d961477d4e6b": "Attention",
   "ac29b0467dc525e8": "Recent",
@@ -9516,25 +9551,49 @@
   "449d7c48b8113f6a": "Heute",
   "3ab4f889a53e08cf": "Gesamter Zeitraum",
   "77b412babfa42110": "All machines",
+  "03a32036909f17c5": "In linker Seitenleiste andocken",
+  "157d29b63b9f14a6": "Rechts andocken",
   "92341d532699ab0b": "Catch-Up",
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "Schließen",
+  "d21a23d024863b33": ["Projektbereich: ", ["project"]],
+  "9d1cced693914473": "Projektbereich: Alle Projekte",
+  "d7e611964f5c1844": ["Seitenleiste folgen (", ["project"], ")"],
   "519b5d35bf48ecba": "Älteste",
   "c1b811c0d252c23e": "Neueste",
   "78dc9733c8f5b2fa": ["Zeitraum: ", ["window"]],
   "d0f42a068aa97d50": ["Rechner: ", ["machine"]],
   "274d58df44f692d0": "All caught up",
+  "4ad5e6d09faf0e63": ["Keine ungelesenen Abschlüsse oder offenen Anfragen in ", ["project"], "."],
+  "3f1e5af4dae466b9": [
+    "Keine Threads warten auf Freigabe, Eingabe oder Wiederherstellung in ",
+    ["project"],
+    "."
+  ],
+  "3af0242910b7aef1": ["Keine abgeschlossenen oder erledigten Threads in ", ["project"], "."],
+  "36312733c3be79ed": "Keine passenden Einträge im ausgewählten Projektbereich.",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
   "5eb4d07b02e096b4": "No threads are waiting for approval, input, or recovery.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
+  "baba1de37aad6ebd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Eintrag in anderen Projekten"],
+        "other": [["count"], " Einträge in anderen Projekten"]
+      }
+    ]
+  ],
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
   "7f375ae755eeaed8": "Hide dismissed",
   "5faa6bbcf9ef7b3a": ["Ausgeblendet (", ["count"], ")"],
   "eaa44c884905fdbc": "Restore all",
+  "ad2d8127ca542381": "Breite des Catch-Up-Bereichs anpassen",
   "fd9130d465678505": "Genehmigungen",
   "5faecccbf0bea1d9": "Aufhol-Warteschlange",
   "4ece402ab42212cd": [["seconds"], " s"],
@@ -13076,7 +13135,6 @@
     ]
   ],
   "c6cd4fa0f73cfbee": "Beliebig",
-  "74f2a3cac928b01b": "Alle anzeigen",
   "012b7628608bc604": "Keine passenden Projekte.",
   "af7eb4f9c7f0f575": "Filter",
   "08247dd39b0c85ff": "Zugewiesene Person",
@@ -13114,16 +13172,6 @@
   "29d8b88c443dab1f": "Kürzlich aktualisiert",
   "b09ad1ea73a1d76c": "Neueste",
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Projekt"],
-        "other": [["count"], " Projekte"]
-      }
-    ]
-  ],
   "66f919cd9fe92841": "Dieser Tracker kann gerade nicht gelesen werden.",
   "487e4bdd845ad99f": "Issue-Pfad",
   "d1e2a4e443e39c86": "Wähle zuerst ein Issue aus",
