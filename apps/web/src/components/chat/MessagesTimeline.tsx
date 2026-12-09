@@ -1499,7 +1499,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // starts from a baseline instead of a fresh, silent region.
   const activityAnnouncer = (
     <ThreadActivityAnnouncer
-      threadKey={announceTurnStatus ? listIdentityKey : null}
+      threadKey={announceTurnStatus ? baseIdentityKey : null}
       status={awaitingUser ?? (isWorking ? "working" : "idle")}
       requestId={awaitingRequestId}
       runId={announcedRun?.runId ?? null}
@@ -1640,7 +1640,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   });
 
   useThreadFindPositionReader({
-    threadKey: listIdentityKey,
+    threadKey: baseIdentityKey,
     navigate: navigateTimeline,
     timelineViewportElement,
     findFoldRunIds,
