@@ -16,7 +16,7 @@ import {
   type RuntimeRequestId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages, type Msg } from "gt-react";
 import {
   BotIcon,
   ExternalLinkIcon,
@@ -402,7 +402,13 @@ export function ApprovalQueuePanel({
                 ? singleProjectName !== null
                   ? gt`No pending approvals in ${{ project: singleProjectName }}.`
                   : projectCount > 1
-                    ? gt`No pending approvals in the ${{ count: projectCount }} selected projects.`
+                    ? gt`${plural(
+                        { count: projectCount },
+                        {
+                          one: part`No pending approvals in the ${{ count: projectCount }} selected project.`,
+                          other: part`No pending approvals in the ${{ count: projectCount }} selected projects.`,
+                        },
+                      )}`
                     : gt`No pending approvals in the selected project scope.`
                 : gt`All agents and delegated subagents across your connected machines are clear to run.`}
             </EmptyDescription>
@@ -410,6 +416,7 @@ export function ApprovalQueuePanel({
           {queue.hiddenByProjectScopeCount > 0 ? (
             <CatchUpHiddenScopeEmptyAction
               hiddenCount={queue.hiddenByProjectScopeCount}
+              kind="approvals"
               onShowAllProjects={onShowAllProjects}
             />
           ) : null}

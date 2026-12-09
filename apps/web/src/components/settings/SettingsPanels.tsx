@@ -982,8 +982,8 @@ export function GeneralSettingsPanel() {
           {...setting("working-shelf")}
           description={
             <T>
-              Fold working and monitoring threads into a Working section. They return to the top of
-              the inbox when they need you. The boring sidebar in Labs has no Working section.
+              Fold working and monitoring threads into a collapsible Working section at the top of
+              the sidebar. They return to your thread list when they need you.
             </T>
           }
           resetAction={

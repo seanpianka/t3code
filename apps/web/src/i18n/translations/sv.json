@@ -9349,7 +9349,16 @@
   "74302cad49751327": "Neka med feedback",
   "9b3574f611ce2ff5": "No pending approvals",
   "399ea6450e2f3b73": ["Inga väntande godkännanden i ", ["project"], "."],
-  "021a28677d6b39fd": ["Inga väntande godkännanden i de ", ["count"], " valda projekten."],
+  "d3f1b26ce71e2ac1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Inga väntande godkännanden i det ", ["count"], " valda projektet."],
+        "other": ["Inga väntande godkännanden i de ", ["count"], " valda projekten."]
+      }
+    ]
+  ],
   "ebdb1bb510b5754a": "Inga väntande godkännanden i det valda projektomfånget.",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
   "36bfe351df8e3ac3": "Leverantörsprocessen har avslutats. Öppna tråden för att avbryta eller starta om den.",
@@ -9359,13 +9368,23 @@
   "525352bd5a30c99b": ["Ikappkö (", ["shortcut"], ")"],
   "0c89e52995d4d0f0": [["count"], " väntar på godkännande (", ["shortcut"], ")"],
   "13540218591f694b": [["count"], " olästa"],
-  "2faee2667bb2bcdf": [
+  "5d3f115c336d1af0": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " i andra projekt · Visa alla"],
-        "other": [["count"], " i andra projekt · Visa alla"]
+        "one": [["count"], " godkännande i andra projekt · Visa alla"],
+        "other": [["count"], " godkännanden i andra projekt · Visa alla"]
+      }
+    ]
+  ],
+  "ebfb8b37f018de41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " objekt i andra projekt · Visa alla"],
+        "other": [["count"], " objekt i andra projekt · Visa alla"]
       }
     ]
   ],
@@ -9424,11 +9443,41 @@
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "Stäng",
   "d21a23d024863b33": ["Projektomfång: ", ["project"]],
-  "4f5537330803d3ca": ["Projektomfång: ", ["count"], " projekt"],
+  "63a9a19d5caa9219": [
+    "Projektomfång: ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt"],
+        "other": [["count"], " projekt"]
+      }
+    ]
+  ],
   "9d1cced693914473": "Projektomfång: Alla projekt",
-  "c1231b32f9415bee": [["count"], " projekt"],
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt"],
+        "other": [["count"], " projekt"]
+      }
+    ]
+  ],
   "d7e611964f5c1844": ["Följ sidopanel (", ["project"], ")"],
-  "04c279d688510dbd": ["Följ sidopanel (", ["count"], " projekt)"],
+  "d54f5372d94fc3a4": [
+    "Följ sidopanel (",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt"],
+        "other": [["count"], " projekt"]
+      }
+    ],
+    ")"
+  ],
   "519b5d35bf48ecba": "Äldsta",
   "c1b811c0d252c23e": "Nyaste",
   "78dc9733c8f5b2fa": ["Tidsfönster: ", ["window"]],
@@ -9445,20 +9494,51 @@
     "."
   ],
   "3af0242910b7aef1": ["Inga trådar har slutförts eller avklarats i ", ["project"], "."],
-  "9bb30966358048be": [
-    "Inga olästa slutföranden eller väntande förfrågningar i de ",
-    ["count"],
-    " valda projekten."
+  "4375d705abf54a7c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Inga olästa slutföranden eller väntande förfrågningar i det ",
+          ["count"],
+          " valda projektet."
+        ],
+        "other": [
+          "Inga olästa slutföranden eller väntande förfrågningar i de ",
+          ["count"],
+          " valda projekten."
+        ]
+      }
+    ]
   ],
-  "401b286a2fe0da4d": [
-    "Inga trådar väntar på godkännande, indata eller återställning i de ",
-    ["count"],
-    " valda projekten."
+  "f368c8f673c0f7c2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Inga trådar väntar på godkännande, indata eller återställning i det ",
+          ["count"],
+          " valda projektet."
+        ],
+        "other": [
+          "Inga trådar väntar på godkännande, indata eller återställning i de ",
+          ["count"],
+          " valda projekten."
+        ]
+      }
+    ]
   ],
-  "b26e43c6dea0023b": [
-    "Inga trådar har slutförts eller avklarats i de ",
-    ["count"],
-    " valda projekten."
+  "1f45a845b1b59deb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Inga trådar har slutförts eller avklarats i det ", ["count"], " valda projektet."],
+        "other": ["Inga trådar har slutförts eller avklarats i de ", ["count"], " valda projekten."]
+      }
+    ]
   ],
   "36312733c3be79ed": "Inga matchande objekt i det valda projektomfånget.",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
@@ -13004,16 +13084,6 @@
   "29d8b88c443dab1f": "Nyligen uppdaterade",
   "b09ad1ea73a1d76c": "Nyaste",
   "ee07a37a7d4fa36f": "Nästa sida misslyckades.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " projekt"],
-        "other": [["count"], " projekt"]
-      }
-    ]
-  ],
   "66f919cd9fe92841": "Den här ärendehanteraren kan inte läsas just nu.",
   "487e4bdd845ad99f": "Brödsmulor för ärenden",
   "d1e2a4e443e39c86": "Välj ett ärende först",
@@ -19516,7 +19586,7 @@
   "cbf6a6bbc17e75e1": "Visa ett popup-meddelande när en annan tråd blir klar, misslyckas eller behöver indata eller godkännande medan appen har fokus.",
   "83ca942c7163904f": "Slå ihop matchande repon från olika miljöer.",
   "609da998ca13521e": "Ordningen på projekt i sidofältets projektväljare och kommandopaletten.",
-  "b4c541137a76b351": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i inkorgen när de behöver dig. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
+  "e8962466f3be67eb": "Fäll in arbetande och övervakande trådar i ett hopfällbart avsnitt Arbetar överst i sidopanelen. De återvänder till din trådlista när de behöver dig.",
   "e815f49e5abedcfd": "Fråga innan en tråd lossas från avsnittet för fästa trådar.",
   "41210f99adeeba78": "Kräv ett andra klick på arkiveringsåtgärden innan en tråd arkiveras.",
   "84f3d2cefc8d2a74": "Fråga innan en tråd och dess chatthistorik tas bort.",

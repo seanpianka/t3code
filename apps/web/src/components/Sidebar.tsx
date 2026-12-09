@@ -263,7 +263,6 @@ import { titleRegenerationToast } from "./threadTitleRegenerationToast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { Button } from "./ui/button";
-import { CollapsibleSectionHeader } from "./ui/collapsible-section-header";
 import { isProjectPinShortcut, ProjectPinButton } from "./ProjectPinButton";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import {
@@ -4162,22 +4161,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   );
                   const from =
                     isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
-                  const items: ReactNode[] = [
-                    <SidebarDraftBlock
-                      key="draft-sessions"
-                      draftIds={draftIds}
-                      routeDraftComposer={routeDraftComposer}
-                      terminalLabels={draftTerminalLabels}
-                      jumpLabelByDraftId={draftJumpLabelById}
-                      projectByKey={projectByKey}
-                      projectIconFallbacksByKey={projectIconFallbacksByKey}
-                      projectDisplayNameByKey={projectDisplayNameByKey}
-                      routeDraftId={routeDraftIdForRows}
-                      layout={rowLayout}
-                      onNavigateToDraft={navigateToDraft}
-                      onDraftContextMenu={handleDraftContextMenu}
-                    />,
-                  ];
+                  const items: ReactNode[] = [];
                   for (const item of sidebarListItems) {
                     if (item.kind === "group") {
                       const outline = groupOutlines.get(item.key);
@@ -4338,28 +4322,35 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   }
                   return (
                     <>
+                      {draftIds.length > 0 ? (
+                        <ul role="presentation" className="flex flex-col gap-px">
+                          <SidebarDraftBlock
+                            draftIds={draftIds}
+                            routeDraftComposer={routeDraftComposer}
+                            terminalLabels={draftTerminalLabels}
+                            jumpLabelByDraftId={draftJumpLabelById}
+                            projectByKey={projectByKey}
+                            projectIconFallbacksByKey={projectIconFallbacksByKey}
+                            projectDisplayNameByKey={projectDisplayNameByKey}
+                            routeDraftId={routeDraftIdForRows}
+                            layout={rowLayout}
+                            onNavigateToDraft={navigateToDraft}
+                            onDraftContextMenu={handleDraftContextMenu}
+                          />
+                        </ul>
+                      ) : null}
                       {workingThreads.length > 0 ? (
                         <>
-                          <div
-                            data-thread-selection-safe
-                            data-testid="sidebar-working-header"
-                            className="relative mx-0.5 h-8"
-                          >
-                            <CollapsibleSectionHeader
-                              data-sidebar-row="shelf:working"
-                              onClick={toggleWorkingShelf}
-                              expanded={workingShelfExpanded}
-                              tone="muted"
-                              data-testid="sidebar-working-shelf-toggle"
-                              accessory={
-                                <span className="font-normal tabular-nums">
-                                  {workingThreads.length}
-                                </span>
-                              }
-                            >
-                              {gt({ context: "sidebar section" })`Working`}
-                            </CollapsibleSectionHeader>
-                          </div>
+                          <SidebarSectionHeader
+                            marker="working-header"
+                            sortable={false}
+                            label={gt({ context: "sidebar section" })`Working`}
+                            count={workingThreads.length}
+                            toggle={{
+                              expanded: workingShelfExpanded,
+                              onToggle: toggleWorkingShelf,
+                            }}
+                          />
                           {workingShelfExpanded && visibleWorkingThreads.length > 0 ? (
                             <ul
                               role="presentation"

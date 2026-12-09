@@ -5,21 +5,31 @@ import { cn } from "~/lib/utils";
 
 export function CatchUpHiddenScopeEmptyAction({
   hiddenCount,
+  kind,
   onShowAllProjects,
 }: {
   hiddenCount: number;
+  kind: "items" | "approvals";
   onShowAllProjects: () => void;
 }) {
   const gt = useGT();
   return (
     <Button size="xs" variant="outline" onClick={onShowAllProjects}>
-      {gt`${plural(
-        { count: hiddenCount },
-        {
-          one: part`${{ count: hiddenCount }} in other projects · Show all`,
-          other: part`${{ count: hiddenCount }} in other projects · Show all`,
-        },
-      )}`}
+      {kind === "approvals"
+        ? gt`${plural(
+            { count: hiddenCount },
+            {
+              one: part`${{ count: hiddenCount }} approval in other projects · Show all`,
+              other: part`${{ count: hiddenCount }} approvals in other projects · Show all`,
+            },
+          )}`
+        : gt`${plural(
+            { count: hiddenCount },
+            {
+              one: part`${{ count: hiddenCount }} item in other projects · Show all`,
+              other: part`${{ count: hiddenCount }} items in other projects · Show all`,
+            },
+          )}`}
     </Button>
   );
 }

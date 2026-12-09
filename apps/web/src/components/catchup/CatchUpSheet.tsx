@@ -3,7 +3,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import {
   ArchiveRestoreIcon,
   ArrowDownUpIcon,
@@ -808,7 +808,13 @@ function CatchUpQueueSurface({
                   projectScope === "follow-sidebar"
                     ? singleProjectName !== null
                       ? gt`Project scope: ${{ project: singleProjectName }}`
-                      : gt`Project scope: ${{ count: projectCount }} projects`
+                      : gt`Project scope: ${plural(
+                          { count: projectCount },
+                          {
+                            one: part`${{ count: projectCount }} project`,
+                            other: part`${{ count: projectCount }} projects`,
+                          },
+                        )}`
                     : gt`Project scope: All projects`
                 }
                 render={<Button size="xs" variant="ghost-muted" />}
@@ -816,7 +822,14 @@ function CatchUpQueueSurface({
                 <FolderIcon aria-hidden className="size-3" />
                 <span className="max-w-24 truncate">
                   {projectScope === "follow-sidebar"
-                    ? (singleProjectName ?? gt`${{ count: projectCount }} projects`)
+                    ? (singleProjectName ??
+                      gt`${plural(
+                        { count: projectCount },
+                        {
+                          one: part`${{ count: projectCount }} project`,
+                          other: part`${{ count: projectCount }} projects`,
+                        },
+                      )}`)
                     : gt`All projects`}
                 </span>
                 <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground/70" />
@@ -829,7 +842,13 @@ function CatchUpQueueSurface({
                   <MenuRadioItem value="follow-sidebar">
                     {singleProjectName !== null
                       ? gt`Follow sidebar (${{ project: singleProjectName }})`
-                      : gt`Follow sidebar (${{ count: projectCount }} projects)`}
+                      : gt`Follow sidebar (${plural(
+                          { count: projectCount },
+                          {
+                            one: part`${{ count: projectCount }} project`,
+                            other: part`${{ count: projectCount }} projects`,
+                          },
+                        )})`}
                   </MenuRadioItem>
                   <MenuRadioItem value="all">{gt`All projects`}</MenuRadioItem>
                 </MenuRadioGroup>
@@ -936,10 +955,28 @@ function CatchUpQueueSurface({
                           : gt`No threads finished or settled in ${{ project: singleProjectName }}.`
                       : projectCount > 1
                         ? mode === "unread"
-                          ? gt`No unread completions or pending requests in the ${{ count: projectCount }} selected projects.`
+                          ? gt`${plural(
+                              { count: projectCount },
+                              {
+                                one: part`No unread completions or pending requests in the ${{ count: projectCount }} selected project.`,
+                                other: part`No unread completions or pending requests in the ${{ count: projectCount }} selected projects.`,
+                              },
+                            )}`
                           : mode === "attention"
-                            ? gt`No threads are waiting for approval, input, or recovery in the ${{ count: projectCount }} selected projects.`
-                            : gt`No threads finished or settled in the ${{ count: projectCount }} selected projects.`
+                            ? gt`${plural(
+                                { count: projectCount },
+                                {
+                                  one: part`No threads are waiting for approval, input, or recovery in the ${{ count: projectCount }} selected project.`,
+                                  other: part`No threads are waiting for approval, input, or recovery in the ${{ count: projectCount }} selected projects.`,
+                                },
+                              )}`
+                            : gt`${plural(
+                                { count: projectCount },
+                                {
+                                  one: part`No threads finished or settled in the ${{ count: projectCount }} selected project.`,
+                                  other: part`No threads finished or settled in the ${{ count: projectCount }} selected projects.`,
+                                },
+                              )}`
                         : gt`No matching items in the selected project scope.`
                     : mode === "unread"
                       ? gt`No unread completions or pending requests in this time window.`
@@ -951,6 +988,7 @@ function CatchUpQueueSurface({
               {hasHiddenByProjectScope ? (
                 <CatchUpHiddenScopeEmptyAction
                   hiddenCount={queue.hiddenByProjectScopeCount}
+                  kind="items"
                   onShowAllProjects={() => setProjectScope("all")}
                 />
               ) : timeWindow !== "all" ? (

@@ -9393,10 +9393,15 @@
   "74302cad49751327": "Rechazar con comentarios",
   "9b3574f611ce2ff5": "No pending approvals",
   "399ea6450e2f3b73": ["No hay aprobaciones pendientes en ", ["project"], "."],
-  "021a28677d6b39fd": [
-    "No hay aprobaciones pendientes en los ",
-    ["count"],
-    " proyectos seleccionados."
+  "d3f1b26ce71e2ac1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["No hay aprobaciones pendientes en el ", ["count"], " proyecto seleccionado."],
+        "other": ["No hay aprobaciones pendientes en los ", ["count"], " proyectos seleccionados."]
+      }
+    ]
   ],
   "ebdb1bb510b5754a": "No hay aprobaciones pendientes en el ámbito de proyecto seleccionado.",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
@@ -9407,13 +9412,23 @@
   "525352bd5a30c99b": ["Cola de novedades (", ["shortcut"], ")"],
   "0c89e52995d4d0f0": [["count"], " esperando aprobación (", ["shortcut"], ")"],
   "13540218591f694b": [["count"], " sin leer"],
-  "2faee2667bb2bcdf": [
+  "5d3f115c336d1af0": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " en otros proyectos · Mostrar todo"],
-        "other": [["count"], " en otros proyectos · Mostrar todo"]
+        "one": [["count"], " aprobación en otros proyectos · Mostrar todo"],
+        "other": [["count"], " aprobaciones en otros proyectos · Mostrar todo"]
+      }
+    ]
+  ],
+  "ebfb8b37f018de41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento en otros proyectos · Mostrar todo"],
+        "other": [["count"], " elementos en otros proyectos · Mostrar todo"]
       }
     ]
   ],
@@ -9472,11 +9487,41 @@
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "Cerrar",
   "d21a23d024863b33": ["Ámbito de proyecto: ", ["project"]],
-  "4f5537330803d3ca": ["Ámbito de proyecto: ", ["count"], " proyectos"],
+  "63a9a19d5caa9219": [
+    "Ámbito de proyecto: ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " proyecto"],
+        "other": [["count"], " proyectos"]
+      }
+    ]
+  ],
   "9d1cced693914473": "Ámbito de proyecto: Todos los proyectos",
-  "c1231b32f9415bee": [["count"], " proyectos"],
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " proyecto"],
+        "other": [["count"], " proyectos"]
+      }
+    ]
+  ],
   "d7e611964f5c1844": ["Seguir barra lateral (", ["project"], ")"],
-  "04c279d688510dbd": ["Seguir barra lateral (", ["count"], " proyectos)"],
+  "d54f5372d94fc3a4": [
+    "Seguir barra lateral (",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " proyecto"],
+        "other": [["count"], " proyectos"]
+      }
+    ],
+    ")"
+  ],
   "519b5d35bf48ecba": "Más antiguos",
   "c1b811c0d252c23e": "Más recientes",
   "78dc9733c8f5b2fa": ["Ventana de tiempo: ", ["window"]],
@@ -9493,20 +9538,55 @@
     "."
   ],
   "3af0242910b7aef1": ["Ningún hilo terminó o se resolvió en ", ["project"], "."],
-  "9bb30966358048be": [
-    "No hay finalizaciones sin leer ni solicitudes pendientes en los ",
-    ["count"],
-    " proyectos seleccionados."
+  "4375d705abf54a7c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "No hay finalizaciones sin leer ni solicitudes pendientes en el ",
+          ["count"],
+          " proyecto seleccionado."
+        ],
+        "other": [
+          "No hay finalizaciones sin leer ni solicitudes pendientes en los ",
+          ["count"],
+          " proyectos seleccionados."
+        ]
+      }
+    ]
   ],
-  "401b286a2fe0da4d": [
-    "Ningún hilo espera aprobación, entrada o recuperación en los ",
-    ["count"],
-    " proyectos seleccionados."
+  "f368c8f673c0f7c2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ningún hilo espera aprobación, entrada o recuperación en el ",
+          ["count"],
+          " proyecto seleccionado."
+        ],
+        "other": [
+          "Ningún hilo espera aprobación, entrada o recuperación en los ",
+          ["count"],
+          " proyectos seleccionados."
+        ]
+      }
+    ]
   ],
-  "b26e43c6dea0023b": [
-    "Ningún hilo terminó o se resolvió en los ",
-    ["count"],
-    " proyectos seleccionados."
+  "1f45a845b1b59deb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ningún hilo terminó o se resolvió en el ", ["count"], " proyecto seleccionado."],
+        "other": [
+          "Ningún hilo terminó o se resolvió en los ",
+          ["count"],
+          " proyectos seleccionados."
+        ]
+      }
+    ]
   ],
   "36312733c3be79ed": "No hay elementos coincidentes en el ámbito de proyecto seleccionado.",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
@@ -13054,16 +13134,6 @@
   "29d8b88c443dab1f": "Actualizadas recientemente",
   "b09ad1ea73a1d76c": "Más recientes",
   "ee07a37a7d4fa36f": "No se pudo cargar la página siguiente.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " proyecto"],
-        "other": [["count"], " proyectos"]
-      }
-    ]
-  ],
   "66f919cd9fe92841": "Ahora mismo no se puede leer este gestor de issues.",
   "487e4bdd845ad99f": "Ruta de navegación de issues",
   "d1e2a4e443e39c86": "Selecciona primero una issue",
@@ -19629,7 +19699,7 @@
   "cbf6a6bbc17e75e1": "Muestra un aviso cuando otro hilo termina, falla o necesita una respuesta o aprobación mientras la app está en primer plano.",
   "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
   "609da998ca13521e": "Orden de los proyectos en el selector de la barra lateral y en la paleta de comandos.",
-  "b4c541137a76b351": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la bandeja de entrada cuando te necesitan. La barra lateral simple (en Experimentos) no tiene sección En curso.",
+  "e8962466f3be67eb": "Agrupa los hilos activos y en seguimiento en una sección plegable En curso en la parte superior de la barra lateral. Vuelven a tu lista de hilos cuando te necesitan.",
   "e815f49e5abedcfd": "Pregunta antes de desfijar un hilo de la sección de fijados.",
   "41210f99adeeba78": "Pide un segundo clic en la acción de archivar antes de archivar un hilo.",
   "84f3d2cefc8d2a74": "Pregunta antes de eliminar un hilo y su historial de chat.",

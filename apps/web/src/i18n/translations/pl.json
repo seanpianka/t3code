@@ -10350,7 +10350,18 @@
   "74302cad49751327": "Odrzuć z uwagami",
   "9b3574f611ce2ff5": "No pending approvals",
   "399ea6450e2f3b73": ["Brak oczekujących zatwierdzeń w ", ["project"], "."],
-  "021a28677d6b39fd": ["Brak oczekujących zatwierdzeń w ", ["count"], " wybranych projektach."],
+  "d3f1b26ce71e2ac1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Brak oczekujących zatwierdzeń w ", ["count"], " wybranym projekcie."],
+        "few": ["Brak oczekujących zatwierdzeń w ", ["count"], " wybranych projektach."],
+        "many": ["Brak oczekujących zatwierdzeń w ", ["count"], " wybranych projektach."],
+        "other": ["Brak oczekujących zatwierdzeń w ", ["count"], " wybranych projektach."]
+      }
+    ]
+  ],
   "ebdb1bb510b5754a": "Brak oczekujących zatwierdzeń w wybranym zakresie projektów.",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
   "36bfe351df8e3ac3": "Proces dostawcy zakończył działanie. Otwórz wątek, aby go przerwać lub uruchomić ponownie.",
@@ -10360,15 +10371,27 @@
   "525352bd5a30c99b": ["Kolejka zaległości (", ["shortcut"], ")"],
   "0c89e52995d4d0f0": [["count"], " oczekuje na zatwierdzenie (", ["shortcut"], ")"],
   "13540218591f694b": [["count"], " nieprzeczytanych"],
-  "2faee2667bb2bcdf": [
+  "5d3f115c336d1af0": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " w innych projektach · Pokaż wszystkie"],
-        "few": [["count"], " w innych projektach · Pokaż wszystkie"],
-        "many": [["count"], " w innych projektach · Pokaż wszystkie"],
-        "other": [["count"], " w innych projektach · Pokaż wszystkie"]
+        "one": [["count"], " zatwierdzenie w innych projektach · Pokaż wszystkie"],
+        "few": [["count"], " zatwierdzenia w innych projektach · Pokaż wszystkie"],
+        "many": [["count"], " zatwierdzeń w innych projektach · Pokaż wszystkie"],
+        "other": [["count"], " zatwierdzeń w innych projektach · Pokaż wszystkie"]
+      }
+    ]
+  ],
+  "ebfb8b37f018de41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " element w innych projektach · Pokaż wszystkie"],
+        "few": [["count"], " elementy w innych projektach · Pokaż wszystkie"],
+        "many": [["count"], " elementów w innych projektach · Pokaż wszystkie"],
+        "other": [["count"], " elementów w innych projektach · Pokaż wszystkie"]
       }
     ]
   ],
@@ -10431,11 +10454,47 @@
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "Zamknij",
   "d21a23d024863b33": ["Zakres projektu: ", ["project"]],
-  "4f5537330803d3ca": ["Zakres projektu: ", ["count"], " proj."],
+  "63a9a19d5caa9219": [
+    "Zakres projektu: ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt"],
+        "few": [["count"], " projekty"],
+        "many": [["count"], " projektów"],
+        "other": [["count"], " projektów"]
+      }
+    ]
+  ],
   "9d1cced693914473": "Zakres projektu: Wszystkie projekty",
-  "c1231b32f9415bee": [["count"], " proj."],
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " projekty"],
+        "many": [["count"], " projektów"],
+        "one": [["count"], " projekt"],
+        "other": [["count"], " projektów"]
+      }
+    ]
+  ],
   "d7e611964f5c1844": ["Podążaj za paskiem bocznym (", ["project"], ")"],
-  "04c279d688510dbd": ["Podążaj za paskiem bocznym (", ["count"], " proj.)"],
+  "d54f5372d94fc3a4": [
+    "Podążaj za paskiem bocznym (",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projekt"],
+        "few": [["count"], " projekty"],
+        "many": [["count"], " projektów"],
+        "other": [["count"], " projektów"]
+      }
+    ],
+    ")"
+  ],
   "519b5d35bf48ecba": "Najstarsze",
   "c1b811c0d252c23e": "Najnowsze",
   "78dc9733c8f5b2fa": ["Zakres czasu: ", ["window"]],
@@ -10452,20 +10511,89 @@
     "."
   ],
   "3af0242910b7aef1": ["Żaden wątek nie został ukończony ani zamknięty w ", ["project"], "."],
-  "9bb30966358048be": [
-    "Brak nieprzeczytanych ukończeń lub oczekujących żądań w ",
-    ["count"],
-    " wybranych projektach."
+  "4375d705abf54a7c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Brak nieprzeczytanych ukończeń lub oczekujących żądań w ",
+          ["count"],
+          " wybranym projekcie."
+        ],
+        "few": [
+          "Brak nieprzeczytanych ukończeń lub oczekujących żądań w ",
+          ["count"],
+          " wybranych projektach."
+        ],
+        "many": [
+          "Brak nieprzeczytanych ukończeń lub oczekujących żądań w ",
+          ["count"],
+          " wybranych projektach."
+        ],
+        "other": [
+          "Brak nieprzeczytanych ukończeń lub oczekujących żądań w ",
+          ["count"],
+          " wybranych projektach."
+        ]
+      }
+    ]
   ],
-  "401b286a2fe0da4d": [
-    "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
-    ["count"],
-    " wybranych projektach."
+  "f368c8f673c0f7c2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
+          ["count"],
+          " wybranym projekcie."
+        ],
+        "few": [
+          "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
+          ["count"],
+          " wybranych projektach."
+        ],
+        "many": [
+          "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
+          ["count"],
+          " wybranych projektach."
+        ],
+        "other": [
+          "Żaden wątek nie czeka na zatwierdzenie, dane wejściowe ani odzyskanie w ",
+          ["count"],
+          " wybranych projektach."
+        ]
+      }
+    ]
   ],
-  "b26e43c6dea0023b": [
-    "Żaden wątek nie został ukończony ani zamknięty w ",
-    ["count"],
-    " wybranych projektach."
+  "1f45a845b1b59deb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Żaden wątek nie został ukończony ani zamknięty w ",
+          ["count"],
+          " wybranym projekcie."
+        ],
+        "few": [
+          "Żaden wątek nie został ukończony ani zamknięty w ",
+          ["count"],
+          " wybranych projektach."
+        ],
+        "many": [
+          "Żaden wątek nie został ukończony ani zamknięty w ",
+          ["count"],
+          " wybranych projektach."
+        ],
+        "other": [
+          "Żaden wątek nie został ukończony ani zamknięty w ",
+          ["count"],
+          " wybranych projektach."
+        ]
+      }
+    ]
   ],
   "36312733c3be79ed": "Brak pasujących elementów w wybranym zakresie projektów.",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
@@ -14146,18 +14274,6 @@
   "29d8b88c443dab1f": "Ostatnio zaktualizowane",
   "b09ad1ea73a1d76c": "Najnowsze",
   "ee07a37a7d4fa36f": "Nie udało się wczytać następnej strony.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " projekty"],
-        "many": [["count"], " projektów"],
-        "one": [["count"], " projekt"],
-        "other": [["count"], " projektów"]
-      }
-    ]
-  ],
   "66f919cd9fe92841": "Tego trackera nie można teraz odczytać.",
   "487e4bdd845ad99f": "Ścieżka zgłoszeń",
   "d1e2a4e443e39c86": "Najpierw wybierz zgłoszenie",
@@ -21078,7 +21194,7 @@
   "cbf6a6bbc17e75e1": "Pokazuj powiadomienie, gdy inny wątek kończy się, kończy się niepowodzeniem lub wymaga danych wejściowych lub zatwierdzenia, gdy ta aplikacja ma fokus.",
   "83ca942c7163904f": "Łącz pasujące repozytoria między środowiskami.",
   "609da998ca13521e": "Kolejność projektów w selektorze projektów na pasku bocznym i palecie poleceń.",
-  "b4c541137a76b351": "Zwiń wątki robocze i monitorowane do sekcji roboczej. Wracają na górę skrzynki odbiorczej, gdy potrzebują Cię. Nudny pasek boczny w Laboratorium nie ma sekcji roboczej.",
+  "e8962466f3be67eb": "Zwijaj pracujące i monitorowane wątki do zwijanej sekcji roboczej na górze paska bocznego. Wracają na listę wątków, gdy Cię potrzebują.",
   "e815f49e5abedcfd": "Pytaj przed odpięciem wątku z sekcji przypiętych.",
   "41210f99adeeba78": "Wymagaj drugiego kliknięcia akcji archiwizacji w wierszu, zanim wątek zostanie zarchiwizowany.",
   "84f3d2cefc8d2a74": "Pytaj przed usunięciem wątku i jego historii czatu.",

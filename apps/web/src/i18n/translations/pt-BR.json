@@ -9433,7 +9433,16 @@
   "74302cad49751327": "Recusar com feedback",
   "9b3574f611ce2ff5": "No pending approvals",
   "399ea6450e2f3b73": ["Nenhuma aprovação pendente em ", ["project"], "."],
-  "021a28677d6b39fd": ["Nenhuma aprovação pendente nos ", ["count"], " projetos selecionados."],
+  "d3f1b26ce71e2ac1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nenhuma aprovação pendente no ", ["count"], " projeto selecionado."],
+        "other": ["Nenhuma aprovação pendente nos ", ["count"], " projetos selecionados."]
+      }
+    ]
+  ],
   "ebdb1bb510b5754a": "Nenhuma aprovação pendente no escopo de projeto selecionado.",
   "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
   "36bfe351df8e3ac3": "O processo do provedor foi encerrado. Abra a conversa para interrompê-lo ou reiniciá-lo.",
@@ -9443,13 +9452,23 @@
   "525352bd5a30c99b": ["Fila de atualizações (", ["shortcut"], ")"],
   "0c89e52995d4d0f0": [["count"], " aguardando aprovação (", ["shortcut"], ")"],
   "13540218591f694b": [["count"], " não lidas"],
-  "2faee2667bb2bcdf": [
+  "5d3f115c336d1af0": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " em outros projetos · Mostrar tudo"],
-        "other": [["count"], " em outros projetos · Mostrar tudo"]
+        "one": [["count"], " aprovação em outros projetos · Mostrar tudo"],
+        "other": [["count"], " aprovações em outros projetos · Mostrar tudo"]
+      }
+    ]
+  ],
+  "ebfb8b37f018de41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item em outros projetos · Mostrar tudo"],
+        "other": [["count"], " itens em outros projetos · Mostrar tudo"]
       }
     ]
   ],
@@ -9508,11 +9527,41 @@
   "403e285c3f647471": "Mark all read",
   "38f796092bf8ccab": "Fechar",
   "d21a23d024863b33": ["Escopo de projeto: ", ["project"]],
-  "4f5537330803d3ca": ["Escopo de projeto: ", ["count"], " projetos"],
+  "63a9a19d5caa9219": [
+    "Escopo de projeto: ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projeto"],
+        "other": [["count"], " projetos"]
+      }
+    ]
+  ],
   "9d1cced693914473": "Escopo de projeto: Todos os projetos",
-  "c1231b32f9415bee": [["count"], " projetos"],
+  "2efc3a752cd1f1d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projeto"],
+        "other": [["count"], " projetos"]
+      }
+    ]
+  ],
   "d7e611964f5c1844": ["Seguir barra lateral (", ["project"], ")"],
-  "04c279d688510dbd": ["Seguir barra lateral (", ["count"], " projetos)"],
+  "d54f5372d94fc3a4": [
+    "Seguir barra lateral (",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " projeto"],
+        "other": [["count"], " projetos"]
+      }
+    ],
+    ")"
+  ],
   "519b5d35bf48ecba": "Mais antigos",
   "c1b811c0d252c23e": "Mais recentes",
   "78dc9733c8f5b2fa": ["Período: ", ["window"]],
@@ -9525,20 +9574,55 @@
     "."
   ],
   "3af0242910b7aef1": ["Nenhuma thread concluída ou resolvida em ", ["project"], "."],
-  "9bb30966358048be": [
-    "Nenhuma conclusão não lida ou solicitação pendente nos ",
-    ["count"],
-    " projetos selecionados."
+  "4375d705abf54a7c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Nenhuma conclusão não lida ou solicitação pendente no ",
+          ["count"],
+          " projeto selecionado."
+        ],
+        "other": [
+          "Nenhuma conclusão não lida ou solicitação pendente nos ",
+          ["count"],
+          " projetos selecionados."
+        ]
+      }
+    ]
   ],
-  "401b286a2fe0da4d": [
-    "Nenhuma thread aguardando aprovação, entrada ou recuperação nos ",
-    ["count"],
-    " projetos selecionados."
+  "f368c8f673c0f7c2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Nenhuma thread aguardando aprovação, entrada ou recuperação no ",
+          ["count"],
+          " projeto selecionado."
+        ],
+        "other": [
+          "Nenhuma thread aguardando aprovação, entrada ou recuperação nos ",
+          ["count"],
+          " projetos selecionados."
+        ]
+      }
+    ]
   ],
-  "b26e43c6dea0023b": [
-    "Nenhuma thread concluída ou resolvida nos ",
-    ["count"],
-    " projetos selecionados."
+  "1f45a845b1b59deb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nenhuma thread concluída ou resolvida no ", ["count"], " projeto selecionado."],
+        "other": [
+          "Nenhuma thread concluída ou resolvida nos ",
+          ["count"],
+          " projetos selecionados."
+        ]
+      }
+    ]
   ],
   "36312733c3be79ed": "Nenhum item correspondente no escopo de projeto selecionado.",
   "069fcf02534c99eb": "No unread completions or pending requests in this time window.",
@@ -13088,16 +13172,6 @@
   "29d8b88c443dab1f": "Atualizados recentemente",
   "b09ad1ea73a1d76c": "Mais recentes",
   "ee07a37a7d4fa36f": "Falha ao carregar a próxima página.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " projeto"],
-        "other": [["count"], " projetos"]
-      }
-    ]
-  ],
   "66f919cd9fe92841": "Não é possível ler este rastreador agora.",
   "487e4bdd845ad99f": "Trilha das issues",
   "d1e2a4e443e39c86": "Selecione uma issue primeiro",
@@ -19647,7 +19721,7 @@
   "cbf6a6bbc17e75e1": "Mostra um aviso quando outra thread termina, falha ou precisa de uma resposta ou aprovação enquanto o app está em foco.",
   "83ca942c7163904f": "Combina repositórios correspondentes entre ambientes.",
   "609da998ca13521e": "Ordem dos projetos no seletor da barra lateral e na paleta de comandos.",
-  "b4c541137a76b351": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da caixa de entrada quando precisam de você. A barra lateral sem graça do Labs não tem seção Trabalhando.",
+  "e8962466f3be67eb": "Agrupa as threads em andamento e em monitoramento em uma seção recolhível Trabalhando no topo da barra lateral. Elas voltam à sua lista de threads quando precisam de você.",
   "e815f49e5abedcfd": "Pergunta antes de desafixar uma thread da seção de fixadas.",
   "41210f99adeeba78": "Exige um segundo clique para confirmar antes de arquivar uma thread.",
   "84f3d2cefc8d2a74": "Pergunta antes de excluir uma thread e o histórico dela.",
