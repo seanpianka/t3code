@@ -337,7 +337,7 @@ function ChatTabStripContent({
       role="tablist"
       aria-label={gt`Open chat tabs`}
       className={cn(
-        "flex h-9 shrink-0 items-center gap-1 border-b border-border/70 bg-background/95 pl-2 pr-(--workspace-tabstrip-end)",
+        "flex h-9 shrink-0 items-center gap-1 border-b border-border/70 bg-background/95 px-2 wco:pr-(--workspace-native-controls-inset)",
         desktopChrome && "drag-region",
         COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
       )}

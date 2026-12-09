@@ -6,7 +6,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import { T, useMessages } from "gt-react";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
@@ -175,6 +175,8 @@ export function ThreadRouteView({
   );
 
   const activeTabId = useChatTabStore((state) => state.activeTabId);
+  const tabCount = useChatTabStore((state) => state.tabs.length);
+  const hasVisibleTabStrip = !background && tabCount >= 2;
   const targetKind = target.kind;
   const serverEnvironmentId = serverThreadRef?.environmentId ?? null;
   const serverThreadId = serverThreadRef?.threadId ?? null;
@@ -312,6 +314,11 @@ export function ThreadRouteView({
     <SidebarInset
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
       inert={background}
+      style={
+        {
+          "--chat-tab-strip-height": hasVisibleTabStrip ? "2.25rem" : "0px",
+        } as CSSProperties
+      }
     >
       <ChatTabShortcuts activeRouteTarget={target} disabled={background} />
       {background ? null : <ChatTabStrip activeRouteTarget={target} />}

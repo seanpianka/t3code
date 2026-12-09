@@ -3,12 +3,16 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
+import type { CSSProperties } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+
+import "~/index.css";
 
 import { act, render } from "../../../test/render";
 import { isMacPlatform } from "../../lib/utils";
 import type { ThreadRouteTarget } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
+import { WorkspaceTitlebarControls } from "../chat/PanelLayoutControls";
 import { ChatTabShortcuts, ChatTabStrip } from "./ChatTabStrip";
 import { useChatTabStore } from "./chatTabStore";
 
@@ -421,5 +425,80 @@ describe("ChatTabStrip & ChatTabShortcuts", () => {
     await vi.waitFor(() => {
       expect(screen.router?.state.location.pathname).toBe(`/${ENV_A}/${THREAD_2}`);
     });
+  });
+
+  it("offsets WorkspaceTitlebarControls below ChatTabStrip so controls align with the chat header row", async () => {
+    const shells: EnvironmentThreadShell[] = [
+      makeThreadShell({ environmentId: ENV_A, id: THREAD_1, title: "First thread" }),
+      makeThreadShell({ environmentId: ENV_A, id: THREAD_2, title: "Second thread" }),
+    ];
+    const { registry } = setup(shells);
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+
+    const target1 = makeServerTarget(ENV_A, THREAD_1);
+    const target2 = makeServerTarget(ENV_A, THREAD_2);
+    useChatTabStore.getState().openInNewTab(target1);
+
+    function Harness() {
+      const tabCount = useChatTabStore((state) => state.tabs.length);
+      return (
+        <div
+          className="fixed inset-0 flex flex-col"
+          style={
+            {
+              "--chat-tab-strip-height": tabCount >= 2 ? "2.25rem" : "0px",
+            } as CSSProperties
+          }
+        >
+          <ChatTabStrip activeRouteTarget={target1} />
+          <header
+            data-testid="chat-header"
+            className="flex h-[var(--workspace-topbar-height)] shrink-0 items-center"
+          >
+            Header
+          </header>
+          <WorkspaceTitlebarControls
+            showMaximizeControl
+            rightPanelOpen
+            animationsActive={false}
+            maximized={false}
+            onToggleMaximized={() => {}}
+            maximizeShortcutLabel={null}
+          >
+            <button type="button">Panel</button>
+          </WorkspaceTitlebarControls>
+        </div>
+      );
+    }
+
+    await using screen = await render(
+      <RegistryContext value={registry}>
+        <Harness />
+      </RegistryContext>,
+      { router: `/${ENV_A}/${THREAD_1}` },
+    );
+
+    const header = screen.container.querySelector<HTMLElement>('[data-testid="chat-header"]')!;
+    const controls = screen.container.querySelector<HTMLElement>(
+      "[data-workspace-titlebar-controls]",
+    )!;
+
+    // 1 tab: strip hidden, controls align with top header
+    expect(screen.container.querySelector("[data-chat-tab-strip]")).toBeNull();
+    expect(controls.getBoundingClientRect().top).toBeCloseTo(header.getBoundingClientRect().top, 1);
+
+    // 2 tabs: strip visible, controls move below the tab strip and stay aligned with header
+    await act(() => {
+      useChatTabStore.getState().openInNewTab(target2);
+    });
+    const strip = screen.container.querySelector<HTMLElement>("[data-chat-tab-strip]")!;
+    expect(strip).not.toBeNull();
+    const stripRect = strip.getBoundingClientRect();
+    const headerRect = header.getBoundingClientRect();
+    const controlsRect = controls.getBoundingClientRect();
+    expect(stripRect.height).toBeGreaterThan(0);
+    expect(controlsRect.top).toBeCloseTo(stripRect.bottom, 1);
+    expect(controlsRect.top).toBeCloseTo(headerRect.top, 1);
+    expect(controlsRect.height).toBeCloseTo(headerRect.height, 1);
   });
 });
