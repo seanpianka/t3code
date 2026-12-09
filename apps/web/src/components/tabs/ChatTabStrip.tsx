@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import type { ContextMenuItem, EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -10,9 +11,10 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
-import { useComposerDraftStore } from "../../composerDraftStore";
+import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { hasDesktopAppChrome } from "../../env";
 import { isTerminalFocused } from "../../lib/terminalFocus";
@@ -55,6 +57,12 @@ function parseShortcutDigit(event: KeyboardEvent): number | null {
     return Number(event.key);
   }
   return null;
+}
+
+function DraftTabTitle({ draftId }: { readonly draftId: DraftId }) {
+  const gt = useGT();
+  const prompt = useComposerDraftStore((state) => state.draftsByThreadKey[draftId]?.prompt);
+  return <>{deriveDraftTabTitle(prompt) ?? gt`New thread`}</>;
 }
 
 export function ChatTabShortcuts({
@@ -132,6 +140,8 @@ export function ChatTabShortcuts({
         const nextActiveTab = store.closeTab(targetTabId);
         if (nextActiveTab) {
           void navigateToThreadRouteTarget(navigate, nextActiveTab.target);
+        } else {
+          void navigate({ to: "/" });
         }
         return;
       }
@@ -183,6 +193,18 @@ export function ChatTabStrip({
 }: {
   readonly activeRouteTarget: ThreadRouteTarget;
 }) {
+  const hasMultipleTabs = useChatTabStore((state) => state.tabs.length >= 2);
+  if (!hasMultipleTabs) {
+    return null;
+  }
+  return <ChatTabStripContent activeRouteTarget={activeRouteTarget} />;
+}
+
+function ChatTabStripContent({
+  activeRouteTarget,
+}: {
+  readonly activeRouteTarget: ThreadRouteTarget;
+}) {
   const gt = useGT();
   const navigate = useNavigate();
   const tabs = useChatTabStore((state) => state.tabs);
@@ -190,12 +212,18 @@ export function ChatTabStrip({
   const threadShells = useAtomValue(environmentThreadShells.threadShellsAtom);
   const localVisitedAtByKey = useUiStateStore((state) => state.threadLastVisitedAtById);
   const environments = useEnvironmentIdentities();
-  const draftsByThreadKey = useComposerDraftStore((state) => state.draftsByThreadKey);
-  const draftThreadsByThreadKey = useComposerDraftStore((state) => state.draftThreadsByThreadKey);
-
-  if (tabs.length < 2) {
-    return null;
-  }
+  const draftEnvironmentById = useComposerDraftStore(
+    useShallow((state) => {
+      const map: Record<string, EnvironmentId | undefined> = {};
+      for (const tab of tabs) {
+        if (tab.target.kind === "draft") {
+          map[tab.target.draftId] =
+            state.draftThreadsByThreadKey[tab.target.draftId]?.environmentId;
+        }
+      }
+      return map;
+    }),
+  );
 
   const desktopChrome = hasDesktopAppChrome();
   const threadShellByKey = new Map<string, EnvironmentThreadShell>(
@@ -213,7 +241,7 @@ export function ChatTabStrip({
     if (tab.target.kind === "server") {
       distinctEnvironmentIds.add(tab.target.threadRef.environmentId);
     } else {
-      const draftEnvId = draftThreadsByThreadKey[tab.target.draftId]?.environmentId;
+      const draftEnvId = draftEnvironmentById[tab.target.draftId];
       if (draftEnvId) {
         distinctEnvironmentIds.add(draftEnvId);
       }
@@ -225,8 +253,12 @@ export function ChatTabStrip({
     const store = useChatTabStore.getState();
     const wasActive = store.activeTabId === tabId;
     const nextActiveTab = store.closeTab(tabId);
-    if (wasActive && nextActiveTab) {
-      void navigateToThreadRouteTarget(navigate, nextActiveTab.target);
+    if (wasActive) {
+      if (nextActiveTab) {
+        void navigateToThreadRouteTarget(navigate, nextActiveTab.target);
+      } else {
+        void navigate({ to: "/" });
+      }
     }
   };
 
@@ -256,29 +288,62 @@ export function ChatTabStrip({
       { id: "close", label: gt`Close tab` },
       { id: "close-others", label: gt`Close other tabs`, disabled: tabs.length <= 1 },
     ];
-    void api.contextMenu
-      .show(menuItems, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event))
-      .then((choice) => {
-        if (choice === "duplicate") {
-          handleDuplicateTab(tab.id);
-        } else if (choice === "close") {
-          closeTabById(tab.id);
-        } else if (choice === "close-others") {
-          const nextActiveTab = useChatTabStore.getState().closeOtherTabs(tab.id);
-          if (nextActiveTab) {
-            void navigateToThreadRouteTarget(navigate, nextActiveTab.target);
-          }
+    const position = { x: event.clientX, y: event.clientY };
+    const source = contextMenuSourceOf(event);
+    void (async () => {
+      const result = await settlePromise(() => api.contextMenu.show(menuItems, position, source));
+      if (result._tag === "Failure" || result.value === null) {
+        return;
+      }
+      if (result.value === "duplicate") {
+        handleDuplicateTab(tab.id);
+      } else if (result.value === "close") {
+        closeTabById(tab.id);
+      } else if (result.value === "close-others") {
+        const nextActiveTab = useChatTabStore.getState().closeOtherTabs(tab.id);
+        if (nextActiveTab) {
+          void navigateToThreadRouteTarget(navigate, nextActiveTab.target);
         }
-      });
+      }
+    })();
   };
 
-  const handleTabKeyDown = (event: ReactKeyboardEvent, tab: ChatTab) => {
+  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>, tab: ChatTab) => {
     if (event.target !== event.currentTarget) {
       return;
     }
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       activateTabAndNavigate(navigate, tab);
+      return;
+    }
+    if (
+      event.key === "ArrowLeft" ||
+      event.key === "ArrowRight" ||
+      event.key === "Home" ||
+      event.key === "End"
+    ) {
+      const tablist = event.currentTarget.closest('[role="tablist"]');
+      if (!tablist) {
+        return;
+      }
+      const tabElements = Array.from(tablist.querySelectorAll<HTMLElement>('[role="tab"]'));
+      if (tabElements.length === 0) {
+        return;
+      }
+      const currentIndex = tabElements.indexOf(event.currentTarget);
+      if (currentIndex === -1) {
+        return;
+      }
+      event.preventDefault();
+      const nextIndex =
+        event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? tabElements.length - 1
+            : (currentIndex + (event.key === "ArrowRight" ? 1 : -1) + tabElements.length) %
+              tabElements.length;
+      tabElements[nextIndex]?.focus();
     }
   };
 
@@ -308,15 +373,10 @@ export function ChatTabStrip({
             !isActive && shell !== null
               ? deriveThreadTabAttention(shell, localVisitedAtByKey)
               : null;
-          const title =
-            tab.target.kind === "server"
-              ? shell?.title?.trim() || gt`Untitled thread`
-              : (deriveDraftTabTitle(draftsByThreadKey[tab.target.draftId]?.prompt) ??
-                gt`New thread`);
           const tabEnvironmentId =
             tab.target.kind === "server"
               ? tab.target.threadRef.environmentId
-              : (draftThreadsByThreadKey[tab.target.draftId]?.environmentId ?? null);
+              : (draftEnvironmentById[tab.target.draftId] ?? null);
           const environmentLabel =
             showEnvironmentBadge && tabEnvironmentId
               ? (environmentLabelById.get(tabEnvironmentId) ?? tabEnvironmentId)
@@ -371,7 +431,13 @@ export function ChatTabStrip({
                   className="size-1.5 shrink-0 rounded-full bg-primary"
                 />
               ) : null}
-              <span className="max-w-44 truncate font-medium">{title}</span>
+              <span className="max-w-44 truncate font-medium">
+                {tab.target.kind === "server" ? (
+                  shell?.title?.trim() || gt`Untitled thread`
+                ) : (
+                  <DraftTabTitle draftId={tab.target.draftId} />
+                )}
+              </span>
               {environmentLabel ? (
                 <span
                   data-chat-tab-env={tabEnvironmentId ?? undefined}

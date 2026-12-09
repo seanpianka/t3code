@@ -1057,7 +1057,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onThreadClick(event, threadRef);
   };
   const handleMouseDown = (event: ReactMouseEvent) => {
-    if (event.button === 1 && onOpenThreadInNewTab) {
+    if (event.button === 1 && onOpenThreadInNewTab && !isSidebarNestedLinkClick(event.target)) {
       event.preventDefault();
     }
   };
@@ -2442,7 +2442,11 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             }}
             onClick={props.onSelect}
             onMouseDown={(event) => {
-              if (event.button === 1 && props.onOpenThreadInNewTab) {
+              if (
+                event.button === 1 &&
+                props.onOpenThreadInNewTab &&
+                !isSidebarNestedLinkClick(event.target)
+              ) {
                 event.preventDefault();
               }
             }}

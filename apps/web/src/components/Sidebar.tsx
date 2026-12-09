@@ -3466,7 +3466,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadByKey,
   ]);
 
-  const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
+  const hasMultipleChatTabs = useChatTabStore((state) => state.tabs.length > 1);
+  const showJumpHints =
+    useThreadJumpHintsVisible(keybindings, routeThreadRef) && !hasMultipleChatTabs;
   const draftJumpLabelById = showJumpHints
     ? new Map(
         listedDraftIds.flatMap((id) => {

@@ -2081,6 +2081,8 @@ function OpenCommandPaletteDialog(props: {
         const nextActiveTab = store.closeTab(targetTabId);
         if (nextActiveTab) {
           await navigateToThreadRouteTarget(navigate, nextActiveTab.target);
+        } else {
+          await navigate({ to: "/" });
         }
       },
     });

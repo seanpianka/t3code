@@ -214,6 +214,40 @@ describe("ChatTabStrip & ChatTabShortcuts", () => {
     const unreadDot = tabs[2]?.querySelector<HTMLElement>('[data-tab-attention="unread"]');
     expect(unreadDot).not.toBeNull();
     expect(unreadDot?.className).not.toMatch(/animate-/);
+
+    // Roving keyboard focus with ArrowRight, ArrowLeft (wrapping), End, and Home
+    tabs[0]!.focus();
+    expect(document.activeElement).toBe(tabs[0]);
+    await act(() => {
+      tabs[0]!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(document.activeElement).toBe(tabs[1]);
+    await act(() => {
+      tabs[1]!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(document.activeElement).toBe(tabs[2]);
+    await act(() => {
+      tabs[2]!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(document.activeElement).toBe(tabs[0]);
+    await act(() => {
+      tabs[0]!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(document.activeElement).toBe(tabs[2]);
+    await act(() => {
+      tabs[2]!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(document.activeElement).toBe(tabs[0]);
   });
 
   it("handles Mod+1..9 when 2+ tabs are open and lets it fall through at 1 tab", async () => {
