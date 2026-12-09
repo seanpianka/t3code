@@ -270,8 +270,8 @@ export function startAppServices(): AppRouter {
 
   if (isElectron) {
     syncDocumentElectronPlatformClasses(navigator.platform);
-    syncDocumentWindowControlsOverlayClass();
   }
+  syncDocumentWindowControlsOverlayClass();
 
   installDesktopPasteAsText(window.desktopBridge, window);
   guardDomAgainstPageTranslation();

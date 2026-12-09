@@ -22,7 +22,7 @@ import {
   type ShortcutKeyboardLayoutMap,
   shortcutKeyFromEvent as sharedShortcutKeyFromEvent,
 } from "@t3tools/shared/keybindings";
-import { isElectron } from "./env";
+import { hasDesktopAppChrome } from "./env";
 import { isEditableFocused } from "./lib/editableFocus";
 import { projectScriptIdFromCommand } from "./projectScripts";
 import { getKeyboardLayoutMap } from "./keyboardLayout";
@@ -84,13 +84,14 @@ function resolvePlatform(options: ShortcutMatchOptions | undefined): string {
 }
 
 function resolveContext(options: ShortcutMatchOptions | undefined): ShortcutMatchContext {
+  const desktopChrome = hasDesktopAppChrome();
   return {
     terminalFocus: false,
     terminalOpen: false,
     previewFocus: false,
     previewOpen: false,
-    isWeb: !isElectron,
-    isDesktop: isElectron,
+    isWeb: !desktopChrome,
+    isDesktop: desktopChrome,
     editableFocus: false,
     isMac: isMacPlatform(resolvePlatform(options)),
     ...options?.context,

@@ -68,6 +68,7 @@ const configuredHostedAppUrl = (() => {
   return undefined;
 })();
 const sourcemapEnv = process.env.T3CODE_WEB_SOURCEMAP?.trim().toLowerCase();
+const buildOutDir = process.env.T3CODE_WEB_OUT_DIR?.trim() || "dist";
 
 // `vp run dev --share --built` rebuilds on every change. The license manifest
 // is about 2 s of each build, and nothing in that mode reads it.
@@ -528,7 +529,7 @@ export default defineConfig(({ command, mode }) => {
       devSourcemap: buildSourcemap !== false,
     },
     build: {
-      outDir: "dist",
+      outDir: buildOutDir,
       emptyOutDir: true,
       manifest: true,
       sourcemap: buildSourcemap,

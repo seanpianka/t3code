@@ -8,8 +8,10 @@
     "dev": "vp dev",
     "dev:built": "vp build --watch",
     "build": "vp build",
+    "build:pwa": "T3CODE_WEB_OUT_DIR=dist-pwa VITE_HOSTED_APP_URL=http://localhost:5734 VITE_CLERK_PUBLISHABLE_KEY= VITE_HOSTED_APP_CHANNEL= vp build",
     "i18n:generate": "gt generate",
     "preview": "vp preview",
+    "preview:pwa": "T3CODE_WEB_OUT_DIR=dist-pwa vp preview --host localhost --port 5734 --strictPort",
     "test": "vp test run --passWithNoTests --project unit --project browser",
     "i18n:translate": "gt translate"
   },

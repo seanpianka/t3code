@@ -1994,6 +1994,27 @@ code {
   -webkit-app-region: initial;
 }
 
+html.wco [data-chat-header] {
+  -webkit-app-region: drag;
+  padding-right: max(var(--workspace-gutter-end), var(--workspace-controls-right));
+}
+
+@layer base {
+  html.wco [data-chat-header] > * {
+    -webkit-app-region: initial;
+  }
+}
+
+html.wco [data-chat-header] button,
+html.wco [data-chat-header] input,
+html.wco [data-chat-header] textarea,
+html.wco [data-chat-header] select,
+html.wco [data-chat-header] a,
+html.wco [data-chat-header] [role="button"],
+html.wco [data-chat-header] [data-toolbar-control] {
+  -webkit-app-region: no-drag;
+}
+
 /* Keep parent scrollbar styles off iframe owners to avoid WebKit resize loops: https://webkit.org/b/324485 */
 :where(:not(iframe))::-webkit-scrollbar {
   width: var(--app-scrollbar-width);
