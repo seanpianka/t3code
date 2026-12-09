@@ -194,7 +194,7 @@ export function effectiveShortcutsForCommand(
   return effective;
 }
 
-export function findEffectiveShortcutForCommand(
+function findEffectiveShortcutForCommand(
   keybindings: ResolvedKeybindingsConfig,
   command: KeybindingCommand,
   options?: ShortcutMatchOptions,
