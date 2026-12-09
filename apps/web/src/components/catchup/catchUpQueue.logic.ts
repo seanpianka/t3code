@@ -90,7 +90,7 @@ function parseIsoMs(iso: string | null | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function resolveCatchUpWindowCutoffMs(window: CatchUpWindow, nowMs: number): number | null {
+function resolveCatchUpWindowCutoffMs(window: CatchUpWindow, nowMs: number): number | null {
   if (window === "all") return null;
   if (window === "today") {
     const startOfDay = new Date(nowMs);
