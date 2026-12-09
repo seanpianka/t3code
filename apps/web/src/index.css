@@ -2000,7 +2000,7 @@ html.wco:not(.electron) [data-chat-header] {
   -webkit-app-region: drag;
 }
 
-html.wco:not(.electron):not(:has([data-right-panel-tabbar])) [data-chat-header] {
+html.wco:not(.electron):not(:has([data-right-panel-owns-titlebar])) [data-chat-header] {
   padding-right: max(var(--workspace-gutter-end), var(--workspace-controls-right));
 }
 

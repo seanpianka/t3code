@@ -108,8 +108,6 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { isElectron } from "../env";
 import {
-  findEffectiveShortcutForCommand,
-  formatShortcutLabel,
   resolveShortcutCommand,
   shortcutLabelForCommand,
   threadJumpCommandForIndex,
@@ -1646,14 +1644,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
   const openChatTabCount = useChatTabStore((state) => state.tabs.length);
+  const effectiveJumpKeybindings =
+    openChatTabCount > 1
+      ? keybindings.filter(
+          (rule) =>
+            threadJumpIndexFromCommand(rule.command) === null ||
+            !isClaimedByChatTabShortcut(rule.shortcut, openChatTabCount),
+        )
+      : keybindings;
   const jumpLabelByKey = (() => {
     const mapping = new Map<string, string>();
     for (const [index, rowKey] of orderedRowKeys.entries()) {
       const jumpCommand = threadJumpCommandForIndex(index);
       if (!jumpCommand) break;
-      const shortcut = findEffectiveShortcutForCommand(keybindings, jumpCommand);
-      if (!shortcut || isClaimedByChatTabShortcut(shortcut, openChatTabCount)) continue;
-      const label = formatShortcutLabel(shortcut);
+      const label = shortcutLabelForCommand(effectiveJumpKeybindings, jumpCommand);
       if (label) mapping.set(rowKey, label);
     }
     return mapping;
@@ -3518,7 +3522,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadByKey,
   ]);
 
-  const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
+  const showJumpHints = useThreadJumpHintsVisible(effectiveJumpKeybindings, routeThreadRef);
   const draftJumpLabelById = showJumpHints
     ? new Map(
         listedDraftIds.flatMap((id) => {
