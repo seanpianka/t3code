@@ -559,6 +559,24 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     expect(useCatchUpStore.getState().open).toBe(true);
     expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
 
+    // Scroll to top button appears once scrolled down and returns scrollTop to 0 when clicked.
+    await page.viewport(1280, 360);
+    const scroller = screen.container.querySelector<HTMLElement>(
+      '[data-slot="catch-up-scroll-container"]',
+    )!;
+    expect(screen.container.querySelector('[data-testid="catch-up-scroll-to-top"]')).toBeNull();
+    await act(() => {
+      scroller.scrollTop = 240;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    await expect.element(screen.getByTestId("catch-up-scroll-to-top")).toBeVisible();
+    await userEvent.click(screen.getByTestId("catch-up-scroll-to-top"));
+    await vi.waitFor(() => {
+      expect(scroller.scrollTop).toBe(0);
+      expect(screen.container.querySelector('[data-testid="catch-up-scroll-to-top"]')).toBeNull();
+    });
+    await page.viewport(1280, 800);
+
     // Clicking the Unread chip hides the Approvals and Needs input sections and isolates unread rows.
     await userEvent.click(screen.getByTestId("catch-up-chip-unread"));
     await vi.waitFor(() => {
