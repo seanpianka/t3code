@@ -9434,6 +9434,20 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
+  "1319514799da37dc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Marked ", ["count"], " thread read"],
+        "other": ["Marked ", ["count"], " threads read"]
+      }
+    ]
+  ],
+  "3b16f9856e44c72c": "Older than 1 hour",
+  "1e07764089eb9f1d": "Older than 4 hours",
+  "3fbdf2fc1675ab38": "Older than 24 hours",
+  "e3034859eca1a0ad": "Older than 7 days",
   "66d8ce9bce312ec5": "Unsettled",
   "f0a09cc6e2ab64f8": "15m",
   "d87aed5a50460067": "1h",
@@ -9446,6 +9460,7 @@
   "ac29b0467dc525e8": "Recent",
   "92341d532699ab0b": "Catch-Up",
   "403e285c3f647471": "Mark all read",
+  "56fa2487f63639f8": "Mark all visible read",
   "8ba07a6c3bbf67c0": "Back to Catch-Up queue",
   "01f1a97fe891cf28": "Recent history",
   "e3f0906005b0f510": "Back to queue",

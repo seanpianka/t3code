@@ -42,12 +42,21 @@ import {
   EmptyTitle,
 } from "~/components/ui/empty";
 import { Kbd } from "~/components/ui/kbd";
-import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/components/ui/menu";
+import {
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "~/components/ui/menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "~/components/ui/sheet";
 import { useSidebar } from "~/components/ui/sidebar";
 import { Skeleton } from "~/components/ui/skeleton";
+import { toastManager } from "~/components/ui/toast";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useResizeDrag } from "~/hooks/useResizeDrag";
@@ -583,17 +592,71 @@ function CatchUpQueueSurface({
     });
   };
 
-  const markAllVisibleRead = () => {
+  const markableUnreadItems = showFeedBelow
+    ? queue.items.filter(
+        (item) =>
+          item.isUnread &&
+          !item.needsAttention &&
+          item.kind !== "failed" &&
+          item.kind !== "limited",
+      )
+    : [];
+
+  const markItemsRead = (items: ReadonlyArray<CatchUpItem>) => {
+    if (items.length === 0) return;
     const visitedAt = new Date().toISOString();
-    for (const item of queue.items) {
-      if (item.isUnread && !item.needsAttention) {
-        acknowledgeThreadVisited(
-          scopeThreadRef(item.thread.environmentId, item.thread.id),
-          visitedAt,
-        );
-      }
+    const refs = items.map((item) => scopeThreadRef(item.thread.environmentId, item.thread.id));
+    for (const ref of refs) {
+      acknowledgeThreadVisited(ref, visitedAt);
     }
+    const toastId = toastManager.add({
+      type: "info",
+      title: gt`${plural(
+        { count: refs.length },
+        {
+          one: part`Marked ${{ count: refs.length }} thread read`,
+          other: part`Marked ${{ count: refs.length }} threads read`,
+        },
+      )}`,
+      data: { hideCopyButton: true },
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => {
+          toastManager.close(toastId);
+          for (const ref of refs) {
+            markThreadUnread(ref);
+          }
+        },
+      },
+    });
   };
+
+  const markReadAgePresets: ReadonlyArray<{
+    readonly id: string;
+    readonly label: string;
+    readonly items: ReadonlyArray<CatchUpItem>;
+  }> = [
+    {
+      id: "1h",
+      label: gt`Older than 1 hour`,
+      items: markableUnreadItems.filter((item) => item.eventAtMs <= nowMs - 60 * 60_000),
+    },
+    {
+      id: "4h",
+      label: gt`Older than 4 hours`,
+      items: markableUnreadItems.filter((item) => item.eventAtMs <= nowMs - 4 * 60 * 60_000),
+    },
+    {
+      id: "24h",
+      label: gt`Older than 24 hours`,
+      items: markableUnreadItems.filter((item) => item.eventAtMs <= nowMs - 24 * 60 * 60_000),
+    },
+    {
+      id: "7d",
+      label: gt`Older than 7 days`,
+      items: markableUnreadItems.filter((item) => item.eventAtMs <= nowMs - 7 * 24 * 60 * 60_000),
+    },
+  ];
 
   const scrollRowIntoView = (key: string) => {
     const container = listRef.current;
@@ -682,9 +745,7 @@ function CatchUpQueueSurface({
     }
   };
 
-  const markableUnreadCount = showFeedBelow
-    ? queue.items.filter((item) => item.isUnread && !item.needsAttention).length
-    : 0;
+  const markableUnreadCount = markableUnreadItems.length;
   const mergedEnvironmentCounts = new Map<EnvironmentId, { label: string; count: number }>();
   for (const option of queue.environmentOptions) {
     mergedEnvironmentCounts.set(option.environmentId, {
@@ -792,26 +853,46 @@ function CatchUpQueueSurface({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {markableUnreadCount > 0 ? (
-            isCompact ? (
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="ghost-muted"
-                    aria-label={gt`Mark all read`}
-                    onClick={markAllVisibleRead}
-                  />
-                }
-                label={gt`Mark all read`}
+            <Menu>
+              <MenuTrigger
+                data-testid="catch-up-mark-read-trigger"
+                aria-label={gt`Mark all read`}
+                render={<Button size="xs" variant="ghost-muted" />}
               >
-                <CheckCheckIcon />
-              </SharedTooltipTrigger>
-            ) : (
-              <Button size="xs" variant="ghost-muted" onClick={markAllVisibleRead}>
-                <CheckCheckIcon />
-                {gt`Mark all read`}
-              </Button>
-            )
+                <CheckCheckIcon aria-hidden />
+                {!isCompact ? <span>{gt`Mark all read`}</span> : null}
+                <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground/70" />
+              </MenuTrigger>
+              <MenuPopup align="end" side="bottom">
+                <MenuItem
+                  data-testid="catch-up-mark-read-all"
+                  onClick={() => markItemsRead(markableUnreadItems)}
+                >
+                  <span className="flex w-full items-center justify-between gap-4">
+                    <span>{gt`Mark all visible read`}</span>
+                    <span className="text-2xs text-muted-foreground tabular-nums">
+                      {markableUnreadCount}
+                    </span>
+                  </span>
+                </MenuItem>
+                <MenuSeparator />
+                {markReadAgePresets.map((preset) => (
+                  <MenuItem
+                    key={preset.id}
+                    data-testid={`catch-up-mark-read-${preset.id}`}
+                    disabled={preset.items.length === 0}
+                    onClick={() => markItemsRead(preset.items)}
+                  >
+                    <span className="flex w-full items-center justify-between gap-4">
+                      <span>{preset.label}</span>
+                      <span className="text-2xs text-muted-foreground tabular-nums">
+                        {preset.items.length}
+                      </span>
+                    </span>
+                  </MenuItem>
+                ))}
+              </MenuPopup>
+            </Menu>
           ) : null}
           <SharedTooltipTrigger
             render={

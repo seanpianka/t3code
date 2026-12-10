@@ -314,13 +314,14 @@ function setupFixture() {
     id: "thread-alpha-2",
     projectId: PROJ_ALPHA,
     title: "Alpha Second Thread",
-    updatedAt: "2026-12-08T11:54:00.000Z",
+    updatedAt: "2026-12-08T09:54:00.000Z",
+    lastVisitedAt: "2026-12-08T09:00:00.000Z",
     latestRun: {
       runId: RunId.make("run-alpha-2"),
       status: "completed",
-      requestedAt: "2026-12-08T11:48:00.000Z",
-      startedAt: "2026-12-08T11:48:05.000Z",
-      completedAt: "2026-12-08T11:54:00.000Z",
+      requestedAt: "2026-12-08T09:48:00.000Z",
+      startedAt: "2026-12-08T09:48:05.000Z",
+      completedAt: "2026-12-08T09:54:00.000Z",
       assistantMessageId: MessageId.make("msg-alpha-2"),
     },
   });
@@ -693,5 +694,43 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     await expect.element(screen.getByRole("button", { name: "Beta Unread Thread" })).toBeVisible();
     await expect.element(screen.getByTestId("catch-up-hidden-scope-bar")).not.toBeInTheDocument();
     expect(useCatchUpStore.getState().projectScope).toBe("all");
+  });
+
+  it("marks unread threads older than a chosen threshold via the Mark all read dropdown", async () => {
+    await page.viewport(1280, 800);
+    using fixture = setupFixture();
+
+    await using screen = await render(
+      <RegistryContext.Provider value={fixture.registry}>
+        <AppSidebarLayout>
+          <main className="flex min-w-0 flex-1 flex-col p-4" />
+        </AppSidebarLayout>
+        <CatchUpSheetHost />
+      </RegistryContext.Provider>,
+    );
+
+    await act(() => {
+      useCatchUpStore.getState().openCatchUp({ view: "queue", filters: [] });
+    });
+
+    await userEvent.click(screen.getByTestId("catch-up-mark-read-trigger"));
+
+    await expect
+      .element(page.getByTestId("catch-up-mark-read-all"))
+      .toHaveTextContent("Mark all visible read3");
+    await expect
+      .element(page.getByTestId("catch-up-mark-read-1h"))
+      .toHaveTextContent("Older than 1 hour1");
+    await expect
+      .element(page.getByTestId("catch-up-mark-read-24h"))
+      .toHaveAttribute("aria-disabled", "true");
+
+    await userEvent.click(page.getByTestId("catch-up-mark-read-1h"));
+
+    expect(mockState.acknowledgeThreadWoke).toHaveBeenCalledTimes(1);
+    expect(mockState.acknowledgeThreadWoke).toHaveBeenCalledWith(
+      expect.objectContaining({ threadId: "thread-alpha-2" }),
+      expect.any(String),
+    );
   });
 });
