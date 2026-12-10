@@ -270,6 +270,9 @@ export function startAppServices(): AppRouter {
 
   if (isElectron) {
     syncDocumentElectronPlatformClasses(navigator.platform);
+  } else {
+    // Request persistent browser storage so PWAs keep their IndexedDB connection catalog.
+    void navigator.storage?.persist?.().catch(() => undefined);
   }
   syncDocumentWindowControlsOverlayClass();
 
