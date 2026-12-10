@@ -8930,6 +8930,18 @@
     ]
   ],
   "9d1cced693914473": "프로젝트 범위: 모든 프로젝트",
+  "bd94e2db306e1b17": ["Filter to ", ["project"]],
+  "9d547e136aa0e999": [
+    "Filter to ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " project"],
+        "other": [["count"], " projects"]
+      }
+    ]
+  ],
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -8938,18 +8950,6 @@
         "other": ["프로젝트 ", ["count"], "개"]
       }
     ]
-  ],
-  "d7e611964f5c1844": ["사이드바 따르기 (", ["project"], ")"],
-  "d54f5372d94fc3a4": [
-    "사이드바 따르기 (",
-    [
-      "count",
-      "plural",
-      {
-        "other": ["프로젝트 ", ["count"], "개"]
-      }
-    ],
-    ")"
   ],
   "d0f42a068aa97d50": ["머신: ", ["machine"]],
   "274d58df44f692d0": "All caught up",

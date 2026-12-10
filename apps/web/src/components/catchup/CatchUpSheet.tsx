@@ -91,7 +91,6 @@ import {
   CATCH_UP_RIGHT_PANE_MAX_WIDTH,
   CATCH_UP_RIGHT_PANE_MIN_WIDTH,
   useCatchUpStore,
-  type CatchUpProjectScope,
   type CatchUpSectionId,
 } from "./catchUpStore";
 
@@ -1097,59 +1096,59 @@ function CatchUpQueueSurface({
 
         <div className="flex shrink-0 flex-wrap items-center gap-1">
           {hasSidebarProjectFilter && projectCount > 0 ? (
-            <Menu>
-              <MenuTrigger
-                data-testid="catch-up-project-scope-trigger"
-                aria-label={
-                  projectScope === "follow-sidebar"
-                    ? singleProjectName !== null
-                      ? gt`Project scope: ${{ project: singleProjectName }}`
-                      : gt`Project scope: ${plural(
-                          { count: projectCount },
-                          {
-                            one: part`${{ count: projectCount }} project`,
-                            other: part`${{ count: projectCount }} projects`,
-                          },
-                        )}`
-                    : gt`Project scope: All projects`
-                }
-                render={<Button size="xs" variant="ghost-muted" />}
-              >
-                <FolderIcon aria-hidden className="size-3" />
-                <span className="max-w-24 truncate">
-                  {projectScope === "follow-sidebar"
-                    ? (singleProjectName ??
-                      gt`${plural(
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="xs"
+                  variant={projectScope === "follow-sidebar" ? "secondary" : "ghost-muted"}
+                  data-testid="catch-up-project-scope-trigger"
+                  aria-pressed={projectScope === "follow-sidebar"}
+                  aria-label={
+                    projectScope === "follow-sidebar"
+                      ? singleProjectName !== null
+                        ? gt`Project scope: ${{ project: singleProjectName }}`
+                        : gt`Project scope: ${plural(
+                            { count: projectCount },
+                            {
+                              one: part`${{ count: projectCount }} project`,
+                              other: part`${{ count: projectCount }} projects`,
+                            },
+                          )}`
+                      : gt`Project scope: All projects`
+                  }
+                  onClick={() =>
+                    setProjectScope(projectScope === "follow-sidebar" ? "all" : "follow-sidebar")
+                  }
+                />
+              }
+              label={
+                projectScope === "follow-sidebar"
+                  ? gt`Show all projects`
+                  : singleProjectName !== null
+                    ? gt`Filter to ${{ project: singleProjectName }}`
+                    : gt`Filter to ${plural(
                         { count: projectCount },
                         {
                           one: part`${{ count: projectCount }} project`,
                           other: part`${{ count: projectCount }} projects`,
                         },
-                      )}`)
-                    : gt`All projects`}
-                </span>
-                <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground/70" />
-              </MenuTrigger>
-              <MenuPopup align="end" side="bottom">
-                <MenuRadioGroup
-                  value={projectScope}
-                  onValueChange={(next) => setProjectScope(next as CatchUpProjectScope)}
-                >
-                  <MenuRadioItem value="follow-sidebar">
-                    {singleProjectName !== null
-                      ? gt`Follow sidebar (${{ project: singleProjectName }})`
-                      : gt`Follow sidebar (${plural(
-                          { count: projectCount },
-                          {
-                            one: part`${{ count: projectCount }} project`,
-                            other: part`${{ count: projectCount }} projects`,
-                          },
-                        )})`}
-                  </MenuRadioItem>
-                  <MenuRadioItem value="all">{gt`All projects`}</MenuRadioItem>
-                </MenuRadioGroup>
-              </MenuPopup>
-            </Menu>
+                      )}`
+              }
+            >
+              <FolderIcon aria-hidden className="size-3" />
+              <span className="max-w-24 truncate">
+                {projectScope === "follow-sidebar"
+                  ? (singleProjectName ??
+                    gt`${plural(
+                      { count: projectCount },
+                      {
+                        one: part`${{ count: projectCount }} project`,
+                        other: part`${{ count: projectCount }} projects`,
+                      },
+                    )}`)
+                  : gt`All projects`}
+              </span>
+            </SharedTooltipTrigger>
           ) : null}
 
           {showEnvironmentFilter ? (

@@ -708,10 +708,30 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       .element(screen.getByRole("button", { name: "Beta Approval Thread" }))
       .not.toBeInTheDocument();
     await expect.element(screen.getByTestId("catch-up-hidden-scope-bar")).toBeVisible();
-    await expect
-      .element(screen.getByTestId("catch-up-project-scope-trigger"))
-      .toHaveTextContent("Alpha");
+    const projectScopeToggle = screen.getByTestId("catch-up-project-scope-trigger");
+    await expect.element(projectScopeToggle).toHaveTextContent("Alpha");
+    await expect.element(projectScopeToggle).toHaveAttribute("aria-pressed", "true");
 
+    // Clicking the project scope button directly toggles to All projects in one click.
+    await userEvent.click(projectScopeToggle);
+
+    await expect
+      .element(screen.getByRole("button", { name: "Beta Approval Thread" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Beta Unread Thread" })).toBeVisible();
+    await expect.element(screen.getByTestId("catch-up-hidden-scope-bar")).not.toBeInTheDocument();
+    await expect.element(projectScopeToggle).toHaveTextContent("All projects");
+    await expect.element(projectScopeToggle).toHaveAttribute("aria-pressed", "false");
+    expect(useCatchUpStore.getState().projectScope).toBe("all");
+
+    // Clicking again toggles back to the sidebar project filter.
+    await userEvent.click(projectScopeToggle);
+    await expect.element(projectScopeToggle).toHaveTextContent("Alpha");
+    await expect.element(projectScopeToggle).toHaveAttribute("aria-pressed", "true");
+    await expect.element(screen.getByTestId("catch-up-hidden-scope-bar")).toBeVisible();
+    expect(useCatchUpStore.getState().projectScope).toBe("follow-sidebar");
+
+    // Hidden scope bar's "Show all" action still switches to All projects as well.
     await userEvent.click(
       screen.getByTestId("catch-up-hidden-scope-bar").getByRole("button", {
         name: "Show all",
@@ -721,7 +741,6 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     await expect
       .element(screen.getByRole("button", { name: "Beta Approval Thread" }))
       .toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Beta Unread Thread" })).toBeVisible();
     await expect.element(screen.getByTestId("catch-up-hidden-scope-bar")).not.toBeInTheDocument();
     expect(useCatchUpStore.getState().projectScope).toBe("all");
   });

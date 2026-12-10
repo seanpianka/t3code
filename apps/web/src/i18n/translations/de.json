@@ -9612,6 +9612,18 @@
     ]
   ],
   "9d1cced693914473": "Projektbereich: Alle Projekte",
+  "bd94e2db306e1b17": ["Filter to ", ["project"]],
+  "9d547e136aa0e999": [
+    "Filter to ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " project"],
+        "other": [["count"], " projects"]
+      }
+    ]
+  ],
   "2efc3a752cd1f1d3": [
     [
       "count",
@@ -9621,19 +9633,6 @@
         "other": [["count"], " Projekte"]
       }
     ]
-  ],
-  "d7e611964f5c1844": ["Seitenleiste folgen (", ["project"], ")"],
-  "d54f5372d94fc3a4": [
-    "Seitenleiste folgen (",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Projekt"],
-        "other": [["count"], " Projekte"]
-      }
-    ],
-    ")"
   ],
   "d0f42a068aa97d50": ["Rechner: ", ["machine"]],
   "274d58df44f692d0": "All caught up",

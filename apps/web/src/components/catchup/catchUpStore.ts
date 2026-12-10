@@ -4,7 +4,7 @@ import { create } from "zustand";
 import type { CatchUpFilterChip, CatchUpView, CatchUpWindow } from "./catchUpQueue.logic";
 
 export type CatchUpDockPlacement = "right" | "left";
-export type CatchUpProjectScope = "follow-sidebar" | "all";
+type CatchUpProjectScope = "follow-sidebar" | "all";
 export type CatchUpSectionId = "approvals" | "input" | "feed";
 
 const DEFAULT_COLLAPSED_SECTIONS: Readonly<Record<CatchUpSectionId, boolean>> = {
