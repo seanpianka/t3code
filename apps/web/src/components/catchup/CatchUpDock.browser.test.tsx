@@ -24,7 +24,11 @@ import { act, render } from "../../../test/render";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
 import type { RawThreadApproval, RawThreadUserInput } from "./approvalQueue.logic";
-import { CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH, useCatchUpStore } from "./catchUpStore";
+import {
+  CATCH_UP_LEFT_SHELF_DEFAULT_HEIGHT_PERCENT,
+  CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH,
+  useCatchUpStore,
+} from "./catchUpStore";
 
 const ENV_MAC = EnvironmentId.make("env-mac");
 const PROJ_ALPHA = ProjectId.make("proj-alpha");
@@ -54,9 +58,21 @@ vi.mock(import("../ChatMarkdown"), () => ({
 }));
 
 vi.mock(import("../Sidebar"), async () => {
-  const { CatchUpLeftShelf } = await import("./CatchUpSheet");
+  const { CatchUpLeftShelf, useCatchUpLeftFocusActive } = await import("./CatchUpSheet");
   return {
-    default: () => <CatchUpLeftShelf />,
+    default: () => {
+      const leftFocusActive = useCatchUpLeftFocusActive();
+      return (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <CatchUpLeftShelf />
+          {!leftFocusActive ? (
+            <div data-testid="mock-raw-threads" className="min-h-0 flex-1">
+              Raw threads
+            </div>
+          ) : null}
+        </div>
+      );
+    },
   } as never;
 });
 
@@ -414,6 +430,8 @@ function setupFixture() {
     showDismissed: false,
     dismissedByThreadKey: {},
     dockPlacement: "right",
+    leftShelfMode: "full",
+    leftShelfHeightPercent: CATCH_UP_LEFT_SHELF_DEFAULT_HEIGHT_PERCENT,
     rightPaneWidth: CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH,
     projectScope: "follow-sidebar",
   });
@@ -652,6 +670,40 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       .toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Alpha Input Thread" })).toBeVisible();
     expect(leftShelf.scrollWidth).toBeLessThanOrEqual(leftShelf.clientWidth);
+
+    // Default left-docked mode is full focus: raw threads are hidden and the bottom Threads bar toggles split mode.
+    expect(leftShelf.getAttribute("data-left-shelf-mode")).toBe("full");
+    expect(screen.container.querySelector('[data-testid="mock-raw-threads"]')).toBeNull();
+    await userEvent.click(screen.getByTestId("catch-up-show-threads-bar"));
+
+    await vi.waitFor(() => {
+      expect(useCatchUpStore.getState().leftShelfMode).toBe("split");
+      expect(screen.container.querySelector('[data-testid="mock-raw-threads"]')).not.toBeNull();
+      expect(
+        screen.container.querySelector('[data-testid="catch-up-left-split-handle"]'),
+      ).not.toBeNull();
+    });
+
+    // Horizontal resize handle adjusts split height percent and double-click resets to 50%.
+    const splitHandle = screen.container.querySelector<HTMLElement>(
+      '[data-testid="catch-up-left-split-handle"]',
+    )!;
+    splitHandle.focus();
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    await vi.waitFor(() => {
+      expect(useCatchUpStore.getState().leftShelfHeightPercent).toBe(60);
+    });
+    await userEvent.dblClick(screen.getByTestId("catch-up-left-split-handle"));
+    await vi.waitFor(() => {
+      expect(useCatchUpStore.getState().leftShelfHeightPercent).toBe(50);
+    });
+
+    // Header focus toggle switches back to full focus mode.
+    await userEvent.click(screen.getByTestId("catch-up-left-mode-toggle"));
+    await vi.waitFor(() => {
+      expect(useCatchUpStore.getState().leftShelfMode).toBe("full");
+      expect(screen.container.querySelector('[data-testid="mock-raw-threads"]')).toBeNull();
+    });
 
     // Close, collapse sidebar, and reopen directly while docked left to verify universal auto-expand.
     await act(() => {

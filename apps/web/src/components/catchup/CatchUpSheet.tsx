@@ -18,17 +18,28 @@ import {
   GitBranchIcon,
   HistoryIcon,
   InboxIcon,
+  ListTreeIcon,
   MailIcon,
   MailOpenIcon,
+  Maximize2Icon,
   MessageCircleQuestionIcon,
   PanelLeftIcon,
   PanelRightIcon,
+  Rows2Icon,
   ServerIcon,
   ShieldQuestionIcon,
   Undo2Icon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject, type UIEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  type UIEvent,
+} from "react";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { ProjectFavicon, type ProjectFaviconProject } from "~/components/ProjectFavicon";
@@ -87,9 +98,13 @@ import {
 } from "./catchUpQueue.logic";
 import { useCatchUpRecap } from "./catchUpRecaps";
 import {
+  CATCH_UP_LEFT_SHELF_DEFAULT_HEIGHT_PERCENT,
+  CATCH_UP_LEFT_SHELF_MAX_HEIGHT_PERCENT,
+  CATCH_UP_LEFT_SHELF_MIN_HEIGHT_PERCENT,
   CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH,
   CATCH_UP_RIGHT_PANE_MAX_WIDTH,
   CATCH_UP_RIGHT_PANE_MIN_WIDTH,
+  clampCatchUpLeftShelfHeightPercent,
   useCatchUpStore,
   type CatchUpSectionId,
 } from "./catchUpStore";
@@ -457,6 +472,7 @@ function CatchUpQueueSurface({
     timeWindow,
     environmentId,
     dockPlacement,
+    leftShelfMode,
     closeCatchUp,
     setView,
     toggleRecentView,
@@ -466,6 +482,7 @@ function CatchUpQueueSurface({
     setEnvironmentId,
     setProjectScope,
     toggleDockPlacement,
+    toggleLeftShelfMode,
   } = useCatchUpStore();
 
   const { projectScope, hasSidebarProjectFilter, effectiveScopedProjectKeys, projectNames } =
@@ -974,6 +991,31 @@ function CatchUpQueueSurface({
           >
             <HistoryIcon />
           </SharedTooltipTrigger>
+          {placement === "left" ? (
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  data-testid="catch-up-left-mode-toggle"
+                  aria-pressed={leftShelfMode === "full"}
+                  aria-label={
+                    leftShelfMode === "full"
+                      ? gt`Show threads split`
+                      : gt`Focus Catch-Up (hide threads)`
+                  }
+                  onClick={toggleLeftShelfMode}
+                />
+              }
+              label={
+                leftShelfMode === "full"
+                  ? gt`Show threads split`
+                  : gt`Focus Catch-Up (hide threads)`
+              }
+            >
+              {leftShelfMode === "full" ? <Rows2Icon /> : <Maximize2Icon />}
+            </SharedTooltipTrigger>
+          ) : null}
           {placement !== "sheet" ? (
             <SharedTooltipTrigger
               render={
@@ -1690,15 +1732,45 @@ export function CatchUpDockedRightPane() {
   return <CatchUpDockedRightPaneInner />;
 }
 
-export function CatchUpLeftShelf() {
+export function useCatchUpLeftFocusActive(): boolean {
+  const open = useCatchUpStore((state) => state.open);
+  const dockPlacement = useCatchUpStore((state) => state.dockPlacement);
+  const leftShelfMode = useCatchUpStore((state) => state.leftShelfMode);
+  const isDesktop = useMediaQuery("md");
+  return open && dockPlacement === "left" && leftShelfMode === "full" && isDesktop;
+}
+
+export function CatchUpLeftShelf({
+  containerRef,
+  forceHidden = false,
+}: {
+  containerRef?: RefObject<HTMLDivElement | null> | undefined;
+  forceHidden?: boolean | undefined;
+} = {}) {
   const gt = useGT();
   const sidebar = useSidebar();
   const open = useCatchUpStore((state) => state.open);
   const dockPlacement = useCatchUpStore((state) => state.dockPlacement);
+  const leftShelfMode = useCatchUpStore((state) => state.leftShelfMode);
+  const leftShelfHeightPercent = useCatchUpStore((state) => state.leftShelfHeightPercent);
+  const setLeftShelfMode = useCatchUpStore((state) => state.setLeftShelfMode);
+  const setLeftShelfHeightPercent = useCatchUpStore((state) => state.setLeftShelfHeightPercent);
   const view = useCatchUpStore((state) => state.view);
   const isDesktop = useMediaQuery("md");
-  const active = open && dockPlacement === "left" && isDesktop;
+  const active = open && dockPlacement === "left" && isDesktop && !forceHidden;
   const wasActiveRef = useRef(false);
+  const shelfRef = useRef<HTMLElement>(null);
+  const [dragHeightPercent, setDragHeightPercent] = useState<number | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    containerTop: number;
+    containerHeight: number;
+    latestPercent: number;
+    moved: boolean;
+  } | null>(null);
+
+  const activeHeightPercent = dragHeightPercent ?? leftShelfHeightPercent;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens a collapsed desktop sidebar when left-docked Catch-Up becomes active so the shelf is never hidden off-screen
   useEffect(() => {
@@ -1708,18 +1780,173 @@ export function CatchUpLeftShelf() {
     wasActiveRef.current = active;
   }, [active, sidebar]);
 
+  const bindSplitHandleRef = (node: HTMLDivElement | null) => {
+    if (!node) return;
+    return () => {
+      if (dragRef.current) {
+        dragRef.current = null;
+        document.body.style.removeProperty("cursor");
+        document.body.style.removeProperty("user-select");
+      }
+    };
+  };
+
+  const finishSplitDrag = (target: HTMLDivElement, commit: boolean) => {
+    const activeDrag = dragRef.current;
+    if (!activeDrag) return;
+    dragRef.current = null;
+    try {
+      if (target.hasPointerCapture(activeDrag.pointerId)) {
+        target.releasePointerCapture(activeDrag.pointerId);
+      }
+    } catch {}
+    document.body.style.removeProperty("cursor");
+    document.body.style.removeProperty("user-select");
+    setDragHeightPercent(null);
+    if (commit && activeDrag.moved) {
+      setLeftShelfHeightPercent(activeDrag.latestPercent);
+    }
+  };
+
+  const handleSplitPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || dragRef.current) return;
+    const container = containerRef?.current ?? shelfRef.current?.parentElement ?? null;
+    const rect = container?.getBoundingClientRect();
+    if (!rect || rect.height <= 0) return;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      containerTop: rect.top,
+      containerHeight: rect.height,
+      latestPercent: leftShelfHeightPercent,
+      moved: false,
+    };
+    setDragHeightPercent(leftShelfHeightPercent);
+    document.body.style.cursor = "row-resize";
+    document.body.style.userSelect = "none";
+  };
+
+  const handleSplitPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const activeDrag = dragRef.current;
+    if (!activeDrag || activeDrag.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    if (Math.abs(event.clientY - activeDrag.startY) > 2) {
+      activeDrag.moved = true;
+    }
+    const rawPercent =
+      ((event.clientY - activeDrag.containerTop) / activeDrag.containerHeight) * 100;
+    const clamped = clampCatchUpLeftShelfHeightPercent(rawPercent);
+    activeDrag.latestPercent = clamped;
+    setDragHeightPercent(clamped);
+  };
+
+  const handleSplitPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    finishSplitDrag(event.currentTarget, true);
+  };
+
+  const handleSplitPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+    finishSplitDrag(event.currentTarget, false);
+  };
+
+  const handleSplitKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setLeftShelfHeightPercent(leftShelfHeightPercent - 5);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setLeftShelfHeightPercent(leftShelfHeightPercent + 5);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setLeftShelfHeightPercent(CATCH_UP_LEFT_SHELF_MIN_HEIGHT_PERCENT);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setLeftShelfHeightPercent(CATCH_UP_LEFT_SHELF_MAX_HEIGHT_PERCENT);
+    }
+  };
+
   if (!active) {
     return null;
   }
 
+  if (leftShelfMode === "full") {
+    return (
+      <section
+        ref={shelfRef}
+        data-slot="catch-up-left-shelf"
+        data-left-shelf-mode="full"
+        aria-label={view === "recent" ? gt`Recent history` : gt`Catch-Up Queue`}
+        className="flex min-h-0 min-w-0 flex-1 flex-col bg-sidebar"
+      >
+        <div className="flex min-h-0 flex-1 flex-col">
+          <CatchUpQueueSurface placement="left" />
+        </div>
+        <button
+          type="button"
+          data-testid="catch-up-show-threads-bar"
+          onClick={() => setLeftShelfMode("split")}
+          className="flex h-8 shrink-0 cursor-pointer items-center justify-between gap-2 border-t border-sidebar-border bg-sidebar px-3 text-xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            <ListTreeIcon aria-hidden className="size-3.5 shrink-0" />
+            <span className="truncate">{gt`Threads`}</span>
+          </span>
+          <ChevronUpIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        </button>
+      </section>
+    );
+  }
+
   return (
-    <section
-      data-slot="catch-up-left-shelf"
-      aria-label={view === "recent" ? gt`Recent history` : gt`Catch-Up Queue`}
-      className="flex max-h-[45dvh] min-h-0 min-w-0 flex-col border-b border-sidebar-border bg-sidebar"
-    >
-      <CatchUpQueueSurface placement="left" />
-    </section>
+    <>
+      <section
+        ref={shelfRef}
+        data-slot="catch-up-left-shelf"
+        data-left-shelf-mode="split"
+        aria-label={view === "recent" ? gt`Recent history` : gt`Catch-Up Queue`}
+        className="flex min-h-0 min-w-0 shrink-0 flex-col bg-sidebar"
+        style={{ height: `${activeHeightPercent}%` }}
+      >
+        <CatchUpQueueSurface placement="left" />
+      </section>
+      <div
+        ref={bindSplitHandleRef}
+        role="separator"
+        tabIndex={0}
+        aria-orientation="horizontal"
+        aria-label={gt`Resize Catch-Up and threads split`}
+        aria-valuemin={CATCH_UP_LEFT_SHELF_MIN_HEIGHT_PERCENT}
+        aria-valuemax={CATCH_UP_LEFT_SHELF_MAX_HEIGHT_PERCENT}
+        aria-valuenow={activeHeightPercent}
+        data-testid="catch-up-left-split-handle"
+        onPointerDown={handleSplitPointerDown}
+        onPointerMove={handleSplitPointerMove}
+        onPointerUp={handleSplitPointerUp}
+        onPointerCancel={handleSplitPointerCancel}
+        onLostPointerCapture={handleSplitPointerCancel}
+        onDoubleClick={() => setLeftShelfHeightPercent(CATCH_UP_LEFT_SHELF_DEFAULT_HEIGHT_PERCENT)}
+        onKeyDown={handleSplitKeyDown}
+        className="group/split-handle relative flex h-2 shrink-0 cursor-row-resize touch-none items-center justify-center bg-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none h-px w-full bg-sidebar-border transition-colors group-hover/split-handle:bg-primary/50"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute h-1 w-8 rounded-full bg-muted-foreground/30 transition-colors group-hover/split-handle:bg-primary/70"
+        />
+      </div>
+    </>
   );
 }
 

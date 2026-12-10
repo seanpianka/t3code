@@ -43,6 +43,8 @@ describe("catchUpStore", () => {
 
     const state = useCatchUpStore.getState();
     expect(state.dockPlacement).toBe("right");
+    expect(state.leftShelfMode).toBe("full");
+    expect(state.leftShelfHeightPercent).toBe(50);
     expect(state.rightPaneWidth).toBe(420);
     expect(state.projectScope).toBe("follow-sidebar");
   });
@@ -139,5 +141,25 @@ describe("catchUpStore", () => {
     localStorageStub.setItem("t3code:catch-up-right-width:v1", "9999");
     const clampedWidthStore = await importFreshStore();
     expect(clampedWidthStore.useCatchUpStore.getState().rightPaneWidth).toBe(560);
+  });
+
+  it("persists and clamps left shelf mode and height percent", async () => {
+    const { useCatchUpStore, clampCatchUpLeftShelfHeightPercent } = await importFreshStore();
+
+    expect(clampCatchUpLeftShelfHeightPercent(10)).toBe(20);
+    expect(clampCatchUpLeftShelfHeightPercent(95)).toBe(85);
+    expect(clampCatchUpLeftShelfHeightPercent(Number.NaN)).toBe(50);
+
+    useCatchUpStore.getState().toggleLeftShelfMode();
+    expect(useCatchUpStore.getState().leftShelfMode).toBe("split");
+    expect(localStorageStub.getItem("t3code:catch-up-left-mode:v1")).toBe("split");
+
+    useCatchUpStore.getState().setLeftShelfHeightPercent(63.6);
+    expect(useCatchUpStore.getState().leftShelfHeightPercent).toBe(64);
+    expect(localStorageStub.getItem("t3code:catch-up-left-height:v1")).toBe("64");
+
+    const rehydrated = await importFreshStore();
+    expect(rehydrated.useCatchUpStore.getState().leftShelfMode).toBe("split");
+    expect(rehydrated.useCatchUpStore.getState().leftShelfHeightPercent).toBe(64);
   });
 });
