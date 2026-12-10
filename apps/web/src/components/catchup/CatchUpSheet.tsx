@@ -5,9 +5,11 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
 import {
+  ArrowDownUpIcon,
   CheckCheckIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   ChevronUpIcon,
   CircleAlertIcon,
   CircleCheckIcon,
@@ -69,7 +71,7 @@ import { environmentSummaries } from "~/state/presentation";
 import { environmentProjects } from "~/state/projects";
 import { environmentThreadShells } from "~/state/threads";
 import { useUiStateStore } from "~/uiStateStore";
-import { NeedsYouZone, shouldOpenCatchUpRowFromClick } from "./ApprovalQueuePanel";
+import { NeedsYouEntryList, shouldOpenCatchUpRowFromClick } from "./ApprovalQueuePanel";
 import { CatchUpHiddenScopeBar, CatchUpHiddenScopeEmptyAction } from "./CatchUpHiddenScopeNotice";
 import { buildNeedsYouQueue, type ApprovalQueueSort } from "./approvalQueue.logic";
 import { allPendingApprovalsAtom, allPendingUserInputsAtom } from "./approvalQueueAtoms";
@@ -90,6 +92,7 @@ import {
   CATCH_UP_RIGHT_PANE_MIN_WIDTH,
   useCatchUpStore,
   type CatchUpProjectScope,
+  type CatchUpSectionId,
 } from "./catchUpStore";
 
 const MAX_AUTO_RECAP_ITEMS = 20;
@@ -450,7 +453,7 @@ function CatchUpQueueSurface({
   const {
     view,
     activeFilters,
-    stickyCollapsed,
+    collapsedSections,
     timeWindow,
     environmentId,
     dockPlacement,
@@ -458,7 +461,7 @@ function CatchUpQueueSurface({
     setView,
     toggleRecentView,
     toggleFilter,
-    toggleStickyCollapsed,
+    toggleSectionCollapsed,
     setTimeWindow,
     setEnvironmentId,
     setProjectScope,
@@ -527,15 +530,63 @@ function CatchUpQueueSurface({
   const isCompact = placement === "left";
   const effectiveFilters = queue.effectiveFilters;
   const needsYouCount = needsYouQueue.entries.length;
-  const showNeedsYouZone =
-    !isRecentView &&
-    needsYouCount > 0 &&
-    (effectiveFilters.length === 0 || effectiveFilters.includes("needs-you"));
+  const showNeedsYouSections =
+    !isRecentView && (effectiveFilters.length === 0 || effectiveFilters.includes("needs-you"));
+  const showApprovalsSection = showNeedsYouSections && needsYouQueue.approvalEntries.length > 0;
+  const showInputSection = showNeedsYouSections && needsYouQueue.inputEntries.length > 0;
+  const showNeedsYouZone = showApprovalsSection || showInputSection;
   const showFeedBelow =
     isRecentView ||
     effectiveFilters.length === 0 ||
     effectiveFilters.some((filter) => filter !== "needs-you");
+  const showFeedSection = !isRecentView && showFeedBelow && queue.items.length > 0;
   const onlyNeedsYouVisible = showNeedsYouZone && (!showFeedBelow || queue.items.length === 0);
+
+  const visibleSections: CatchUpSectionId[] = [];
+  if (showApprovalsSection) visibleSections.push("approvals");
+  if (showInputSection) visibleSections.push("input");
+  if (showFeedSection) visibleSections.push("feed");
+
+  const sectionStickyClass = (section: CatchUpSectionId): string => {
+    const index = visibleSections.indexOf(section);
+    const fromBottom = visibleSections.length - 1 - index;
+    const topClass = index <= 0 ? "top-0" : index === 1 ? "top-8" : "top-16";
+    const bottomClass =
+      index <= 0
+        ? undefined
+        : fromBottom <= 0
+          ? "bottom-0"
+          : fromBottom === 1
+            ? "bottom-8"
+            : "bottom-16";
+    const zClass = index <= 0 ? "z-30" : index === 1 ? "z-20" : "z-10";
+    return cn(
+      "sticky flex h-8 shrink-0 items-center justify-between gap-2 border-y border-border/60",
+      index > 0 && "-mt-px",
+      isCompact ? "bg-sidebar px-3" : "bg-background px-4",
+      topClass,
+      bottomClass,
+      zClass,
+    );
+  };
+
+  const feedSectionLabel = (() => {
+    const feedFilters = effectiveFilters.filter((filter) => filter !== "needs-you");
+    if (feedFilters.length === 1) {
+      if (feedFilters[0] === "failed") return gt`Failed`;
+      if (feedFilters[0] === "unsettled") return gt`Unsettled`;
+      if (feedFilters[0] === "unread") return gt`Unread`;
+    }
+    const hasFailedInFeed = queue.items.some(
+      (item) => item.kind === "failed" || item.kind === "limited",
+    );
+    const hasUnreadInFeed = queue.items.some(
+      (item) => (item.kind === "completed" || item.kind === "settled") && item.isUnread,
+    );
+    if (hasFailedInFeed && !hasUnreadInFeed) return gt`Failed`;
+    if (hasFailedInFeed && hasUnreadInFeed) return gt`Failed & Unread`;
+    return gt`Unread`;
+  })();
 
   const activeSelectedIndex = (() => {
     if (queue.items.length === 0) return -1;
@@ -1135,21 +1186,6 @@ function CatchUpQueueSurface({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col">
-        {showNeedsYouZone ? (
-          <NeedsYouZone
-            queue={needsYouQueue}
-            sort={approvalSort}
-            onToggleSort={() =>
-              setApprovalSort((current) => (current === "oldest" ? "newest" : "oldest"))
-            }
-            collapsed={stickyCollapsed && !onlyNeedsYouVisible}
-            onToggleCollapsed={toggleStickyCollapsed}
-            fullHeight={onlyNeedsYouVisible}
-            onNavigate={placement === "sheet" ? closeCatchUp : undefined}
-            compact={isCompact}
-          />
-        ) : null}
-
         {isQueueCompletelyEmpty ? (
           <ScrollArea scrollFade focusRing={false} className="min-h-0 flex-1">
             <div className={cn("py-10", isCompact ? "px-3" : "px-4")}>
@@ -1205,7 +1241,7 @@ function CatchUpQueueSurface({
               </Empty>
             </div>
           </ScrollArea>
-        ) : showFeedBelow && queue.items.length > 0 ? (
+        ) : isRecentView ? (
           <ScrollArea scrollFade focusRing={false} className="min-h-0 flex-1">
             <div ref={listRef} role="list" className="divide-y divide-border/60">
               {queue.items.map((item, index) => (
@@ -1230,7 +1266,212 @@ function CatchUpQueueSurface({
               ))}
             </div>
           </ScrollArea>
-        ) : null}
+        ) : (
+          <div data-slot="catch-up-scroll-container" className="min-h-0 flex-1 overflow-y-auto">
+            {showApprovalsSection ? (
+              <>
+                <div
+                  data-slot="catch-up-section-header-approvals"
+                  className={sectionStickyClass("approvals")}
+                >
+                  <button
+                    type="button"
+                    data-testid="catch-up-section-toggle-approvals"
+                    aria-expanded={!collapsedSections.approvals}
+                    onClick={() => toggleSectionCollapsed("approvals")}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-2xs font-medium text-foreground"
+                  >
+                    {collapsedSections.approvals ? (
+                      <ChevronRightIcon
+                        aria-hidden
+                        className="size-3 shrink-0 text-muted-foreground"
+                      />
+                    ) : (
+                      <ChevronDownIcon
+                        aria-hidden
+                        className="size-3 shrink-0 text-muted-foreground"
+                      />
+                    )}
+                    <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+                    <span className="truncate text-warning-foreground">{gt`Approvals`}</span>
+                    <span className="text-warning-foreground/80 tabular-nums">
+                      {needsYouQueue.approvalEntries.length}
+                    </span>
+                  </button>
+                  {!collapsedSections.approvals ? (
+                    <Button
+                      size="micro"
+                      variant="ghost-muted"
+                      onClick={() =>
+                        setApprovalSort((current) => (current === "oldest" ? "newest" : "oldest"))
+                      }
+                    >
+                      <ArrowDownUpIcon />
+                      {approvalSort === "oldest" ? gt`Oldest` : gt`Newest`}
+                    </Button>
+                  ) : null}
+                </div>
+                {!collapsedSections.approvals ? (
+                  <div data-slot="catch-up-section-approvals">
+                    <NeedsYouEntryList
+                      entries={needsYouQueue.approvalEntries}
+                      onNavigate={placement === "sheet" ? closeCatchUp : undefined}
+                      compact={isCompact}
+                    />
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
+            {showInputSection ? (
+              <>
+                <div
+                  data-slot="catch-up-section-header-input"
+                  className={sectionStickyClass("input")}
+                >
+                  <button
+                    type="button"
+                    data-testid="catch-up-section-toggle-input"
+                    aria-expanded={!collapsedSections.input}
+                    onClick={() => toggleSectionCollapsed("input")}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-2xs font-medium text-foreground"
+                  >
+                    {collapsedSections.input ? (
+                      <ChevronRightIcon
+                        aria-hidden
+                        className="size-3 shrink-0 text-muted-foreground"
+                      />
+                    ) : (
+                      <ChevronDownIcon
+                        aria-hidden
+                        className="size-3 shrink-0 text-muted-foreground"
+                      />
+                    )}
+                    {needsYouQueue.inputCount > 0 ? (
+                      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-info" />
+                    ) : null}
+                    {needsYouQueue.requestCount > 0 ? (
+                      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-guest" />
+                    ) : null}
+                    <span
+                      className={cn(
+                        "truncate",
+                        needsYouQueue.inputCount > 0
+                          ? "text-info-foreground"
+                          : "text-guest-foreground",
+                      )}
+                    >
+                      {needsYouQueue.inputCount > 0 ? gt`Needs input` : gt`Guest requests`}
+                    </span>
+                    <span
+                      className={cn(
+                        "tabular-nums",
+                        needsYouQueue.inputCount > 0
+                          ? "text-info-foreground/80"
+                          : "text-guest-foreground/80",
+                      )}
+                    >
+                      {needsYouQueue.inputEntries.length}
+                    </span>
+                  </button>
+                  {!collapsedSections.input && !showApprovalsSection ? (
+                    <Button
+                      size="micro"
+                      variant="ghost-muted"
+                      onClick={() =>
+                        setApprovalSort((current) => (current === "oldest" ? "newest" : "oldest"))
+                      }
+                    >
+                      <ArrowDownUpIcon />
+                      {approvalSort === "oldest" ? gt`Oldest` : gt`Newest`}
+                    </Button>
+                  ) : null}
+                </div>
+                {!collapsedSections.input ? (
+                  <div data-slot="catch-up-section-input">
+                    <NeedsYouEntryList
+                      entries={needsYouQueue.inputEntries}
+                      onNavigate={placement === "sheet" ? closeCatchUp : undefined}
+                      compact={isCompact}
+                    />
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
+            {showFeedSection ? (
+              <>
+                <div
+                  data-slot="catch-up-section-header-feed"
+                  className={sectionStickyClass("feed")}
+                >
+                  <button
+                    type="button"
+                    data-testid="catch-up-section-toggle-feed"
+                    aria-expanded={!collapsedSections.feed}
+                    onClick={() => toggleSectionCollapsed("feed")}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-2xs font-medium text-foreground"
+                  >
+                    {collapsedSections.feed ? (
+                      <ChevronRightIcon
+                        aria-hidden
+                        className="size-3 shrink-0 text-muted-foreground"
+                      />
+                    ) : (
+                      <ChevronDownIcon
+                        aria-hidden
+                        className="size-3 shrink-0 text-muted-foreground"
+                      />
+                    )}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        effectiveFilters.length === 1 && effectiveFilters[0] === "failed"
+                          ? "bg-destructive"
+                          : effectiveFilters.length === 1 && effectiveFilters[0] === "unsettled"
+                            ? "bg-success/55"
+                            : "bg-success",
+                      )}
+                    />
+                    <span className="truncate text-foreground/85">{feedSectionLabel}</span>
+                    <span className="text-muted-foreground tabular-nums">{queue.items.length}</span>
+                  </button>
+                </div>
+                {!collapsedSections.feed ? (
+                  <div
+                    ref={listRef}
+                    role="list"
+                    data-slot="catch-up-section-feed"
+                    className="divide-y divide-border/60"
+                  >
+                    {queue.items.map((item, index) => (
+                      <CatchUpQueueRow
+                        key={item.key}
+                        item={item}
+                        index={index}
+                        selected={index === activeSelectedIndex}
+                        expanded={expandedKeys.has(item.key)}
+                        compact={isCompact}
+                        showEnvironmentName={environmentIdentities.length > 1}
+                        onSelect={() => setSelectedKey(item.key)}
+                        onToggleExpand={() => toggleExpand(item.key)}
+                        onOpen={() => openThread(item)}
+                        onToggleRead={() => toggleRead(item)}
+                        onToggleSettle={() => toggleSettle(item)}
+                        project={
+                          projectByKey.get(
+                            `${item.thread.environmentId}:${item.thread.projectId}`,
+                          ) ?? null
+                        }
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        )}
 
         {!isQueueCompletelyEmpty && hasHiddenByProjectScope ? (
           <CatchUpHiddenScopeBar

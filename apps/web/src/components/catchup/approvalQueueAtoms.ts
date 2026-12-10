@@ -1,8 +1,14 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { Atom } from "effect/reactivity";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom } from "effect/reactivity";
 
-import { environmentThreadDetails, environmentThreadShells } from "~/state/threads";
 import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  environmentThreadStateAtom,
+} from "~/state/threads";
+import {
+  extractApprovalEnrichment,
   selectThreadsWithPendingApprovals,
   selectThreadsWithPendingGuestRequests,
   selectThreadsWithPendingUserInputs,
@@ -49,8 +55,17 @@ export const allPendingApprovalsAtom = Atom.make((get): ReadonlyArray<RawThreadA
     const ref = scopeThreadRef(thread.environmentId, thread.id);
     const pending = get(environmentThreadDetails.pendingRequestsAtom(ref));
     if (!pending) continue;
+    const threadStateResult = get(environmentThreadStateAtom(thread.environmentId, thread.id));
+    const projection =
+      AsyncResult.isSuccess(threadStateResult) && Option.isSome(threadStateResult.value.data)
+        ? threadStateResult.value.data.value
+        : null;
     for (const approval of pending.approvals) {
-      results.push({ thread, approval });
+      results.push({
+        thread,
+        approval,
+        enrichment: projection ? extractApprovalEnrichment(projection, approval) : null,
+      });
     }
   }
   return results;

@@ -14,16 +14,15 @@ import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
   type ProviderApprovalDecision,
+  type ProviderApprovalOption,
   type RuntimeRequestId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, part, plural, T, useGT, useMessages, type Msg } from "gt-react";
 import {
-  ArrowDownUpIcon,
   BotIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
   ExternalLinkIcon,
+  FileCodeIcon,
   GitBranchIcon,
   MessageCircleQuestionIcon,
   MessageSquareReplyIcon,
@@ -48,7 +47,7 @@ import { environmentProjects } from "~/state/projects";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
-import type { ApprovalQueueSort, NeedsYouEntry, NeedsYouQueueResult } from "./approvalQueue.logic";
+import { isGenericApprovalDetail, type NeedsYouEntry } from "./approvalQueue.logic";
 
 const INTERACTIVE_ROW_TARGET_SELECTOR =
   "button, a, input, textarea, select, [role='button'], [role='menu'], [role='menuitem'], [role='menuitemradio'], [data-stop-row-open]";
@@ -65,6 +64,46 @@ export function shouldOpenCatchUpRowFromClick(event: ReactMouseEvent<HTMLElement
     return false;
   }
   return true;
+}
+
+const DEFAULT_ORDERED_APPROVAL_OPTIONS: ReadonlyArray<{
+  readonly decision: ProviderApprovalDecision;
+  readonly label: string | Msg;
+}> = [
+  {
+    decision: "accept",
+    label: msg({ context: "verb, response to an approval request" })`Approve`,
+  },
+  {
+    decision: "decline",
+    label: msg({ context: "verb, response to an approval request" })`Decline`,
+  },
+  { decision: "acceptForSession", label: msg("Always allow this session") },
+  {
+    decision: "cancel",
+    label: msg({ context: "verb, response to an approval request" })`Cancel`,
+  },
+];
+
+function normalizeApprovalOptions(
+  providerOptions: ReadonlyArray<ProviderApprovalOption> | undefined,
+  messages: ReturnType<typeof useMessages>,
+): ReadonlyArray<ProviderApprovalOption> {
+  const source =
+    providerOptions && providerOptions.length > 0
+      ? providerOptions
+      : DEFAULT_ORDERED_APPROVAL_OPTIONS.map((option) => ({
+          decision: option.decision,
+          label: messages(option.label),
+        }));
+  const decisionOrder = (decision: ProviderApprovalDecision): number => {
+    if (decision === "accept") return 0;
+    if (decision === "decline") return 1;
+    return 2;
+  };
+  return source.toSorted(
+    (left, right) => decisionOrder(left.decision) - decisionOrder(right.decision),
+  );
 }
 
 const APPROVAL_DETAIL_LABELS: Record<
@@ -164,9 +203,18 @@ function ApprovalNeedsYouRow({
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackText, setFeedbackText] = useState("");
 
-  const { approval } = entry;
+  const { approval, enrichment } = entry;
   const presentation = APPROVAL_DETAIL_LABELS[approval.requestKind];
   const createdAtIso = entry.createdAtMs > 0 ? new Date(entry.createdAtMs).toISOString() : null;
+  const normalizedOptions = normalizeApprovalOptions(approval.options, messages);
+  const enrichedFiles = enrichment?.files ?? [];
+  const hasEnrichedFileList = enrichedFiles.length > 0;
+  const showGenericDetailFallback = isGenericApprovalDetail(approval.detail);
+  const resolvedDetail =
+    !showGenericDetailFallback && approval.detail
+      ? approval.detail
+      : (enrichment?.fallbackDetail ?? approval.detail ?? messages(presentation.kindLabel));
+  const resolvedReason = approval.reason?.trim() || enrichment?.fallbackReason || null;
 
   const handleDecision = async (
     requestId: RuntimeRequestId,
@@ -264,11 +312,39 @@ function ApprovalNeedsYouRow({
             <p className="mb-1 text-foreground">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
             <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
           </>
+        ) : hasEnrichedFileList ? (
+          <div className="flex flex-col gap-1.5">
+            <ul className="flex flex-col gap-1">
+              {enrichedFiles.map((file) => (
+                <li key={file.path} className="flex items-center gap-1.5 font-mono text-2xs">
+                  <FileCodeIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate text-foreground select-text">
+                    {file.path}
+                  </span>
+                  {file.operation ? (
+                    <span className="shrink-0 text-muted-foreground">{file.operation}</span>
+                  ) : null}
+                  {file.additions !== undefined || file.deletions !== undefined ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                      {file.additions !== undefined && file.additions > 0 ? (
+                        <span className="text-success-foreground">+{file.additions}</span>
+                      ) : null}
+                      {file.deletions !== undefined && file.deletions > 0 ? (
+                        <span className="text-error-foreground">-{file.deletions}</span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            {enrichment?.diffPreview ? (
+              <pre className="max-h-36 overflow-auto rounded bg-background/60 p-2 font-mono text-2xs leading-relaxed text-muted-foreground select-text">
+                {enrichment.diffPreview}
+              </pre>
+            ) : null}
+          </div>
         ) : (
-          <ApprovalText
-            text={approval.detail || messages(presentation.kindLabel)}
-            label={messages(presentation.detailLabel)}
-          />
+          <ApprovalText text={resolvedDetail} label={messages(presentation.detailLabel)} />
         )}
       </div>
 
@@ -277,9 +353,9 @@ function ApprovalNeedsYouRow({
           {approval.appName}
         </p>
       ) : null}
-      {approval.reason ? (
-        <p className="mt-1.5 ms-5 text-xs text-muted-foreground select-text wrap-anywhere">
-          {approval.reason}
+      {resolvedReason ? (
+        <p className="mt-1.5 ms-5 line-clamp-2 text-xs text-muted-foreground select-text wrap-anywhere">
+          {resolvedReason}
         </p>
       ) : null}
       {approval.responseCapability !== "live" ? (
@@ -323,7 +399,7 @@ function ApprovalNeedsYouRow({
             isResponding={responding}
             canRespond={approval.responseCapability === "live"}
             disabled={!canRespond}
-            options={approval.options}
+            options={normalizedOptions}
             onRespondToApproval={handleDecision}
           />
           {approval.fullAccessOverride ? (
@@ -519,18 +595,18 @@ function UserInputNeedsYouRow({
       ) : null}
 
       {inlineAnswerable && firstQuestion ? (
-        <div className="mt-2.5 ms-5 flex flex-col gap-2">
+        <div className="mt-2.5 ms-5 flex flex-col gap-1.5">
           {firstQuestion.options.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-stretch gap-1.5">
               {firstQuestion.options.map((option) => (
                 <Button
                   key={option.label}
-                  size="xs"
+                  size="sm-multiline"
                   variant="outline"
                   disabled={responding || !canRespond}
                   onClick={() => void submitAnswer(option.label)}
                 >
-                  {option.label}
+                  <span className="text-left text-xs leading-snug">{option.label}</span>
                 </Button>
               ))}
             </div>
@@ -676,26 +752,15 @@ function SimpleNeedsYouRow({
   );
 }
 
-export function NeedsYouZone({
-  queue,
-  sort,
-  onToggleSort,
-  collapsed,
-  onToggleCollapsed,
-  fullHeight,
+export function NeedsYouEntryList({
+  entries,
   onNavigate,
   compact = false,
 }: {
-  queue: NeedsYouQueueResult;
-  sort: ApprovalQueueSort;
-  onToggleSort: () => void;
-  collapsed: boolean;
-  onToggleCollapsed: () => void;
-  fullHeight: boolean;
+  entries: ReadonlyArray<NeedsYouEntry>;
   onNavigate?: (() => void) | undefined;
   compact?: boolean | undefined;
 }) {
-  const gt = useGT();
   const navigate = useNavigate();
   const projects = useAtomValue(environmentProjects.projectsAtom);
   const environmentIdentities = useAtomValue(environmentSummaries.identitiesAtom);
@@ -712,120 +777,63 @@ export function NeedsYouZone({
     });
   };
 
-  if (queue.entries.length === 0) {
+  if (entries.length === 0) {
     return null;
   }
 
   return (
-    <div
-      data-slot="catch-up-needs-you-zone"
-      className={cn(
-        "flex min-h-0 flex-col border-b border-border bg-muted/15",
-        fullHeight ? "flex-1" : collapsed ? "shrink-0" : "max-h-1/2 shrink-0",
-      )}
-    >
-      <div
-        className={cn(
-          "flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-background/80",
-          compact ? "px-3" : "px-4",
-        )}
-      >
-        <button
-          type="button"
-          data-testid="catch-up-needs-you-collapse"
-          aria-expanded={!collapsed}
-          onClick={onToggleCollapsed}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-2xs font-medium text-foreground"
-        >
-          {collapsed ? (
-            <ChevronRightIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronDownIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-          )}
-          <span className="truncate">{gt`Needs you`}</span>
-          {queue.approvalCount > 0 ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-warning-foreground tabular-nums">
-              <span aria-hidden className="size-1.5 rounded-full bg-warning" />
-              {queue.approvalCount}
-            </span>
-          ) : null}
-          {queue.inputCount > 0 ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-info-foreground tabular-nums">
-              <span aria-hidden className="size-1.5 rounded-full bg-info" />
-              {queue.inputCount}
-            </span>
-          ) : null}
-          {queue.requestCount > 0 ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-guest-foreground tabular-nums">
-              <span aria-hidden className="size-1.5 rounded-full bg-guest" />
-              {queue.requestCount}
-            </span>
-          ) : null}
-        </button>
+    <div role="list" className="divide-y divide-border/60">
+      {entries.map((entry) => {
+        const project =
+          projectByKey.get(`${entry.thread.environmentId}:${entry.thread.projectId}`) ?? null;
+        const onOpenThread = () =>
+          navigateToThread(entry.threadRef.environmentId, entry.threadRef.threadId);
+        const onOpenParent = entry.parentThreadRef
+          ? () =>
+              navigateToThread(
+                entry.parentThreadRef!.environmentId,
+                entry.parentThreadRef!.threadId,
+              )
+          : null;
 
-        {!collapsed ? (
-          <Button size="micro" variant="ghost-muted" onClick={onToggleSort}>
-            <ArrowDownUpIcon />
-            {sort === "oldest" ? gt`Oldest` : gt`Newest`}
-          </Button>
-        ) : null}
-      </div>
-
-      {!collapsed ? (
-        <div role="list" className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto">
-          {queue.entries.map((entry) => {
-            const project =
-              projectByKey.get(`${entry.thread.environmentId}:${entry.thread.projectId}`) ?? null;
-            const onOpenThread = () =>
-              navigateToThread(entry.threadRef.environmentId, entry.threadRef.threadId);
-            const onOpenParent = entry.parentThreadRef
-              ? () =>
-                  navigateToThread(
-                    entry.parentThreadRef!.environmentId,
-                    entry.parentThreadRef!.threadId,
-                  )
-              : null;
-
-            if (entry.kind === "approval") {
-              return (
-                <ApprovalNeedsYouRow
-                  key={entry.id}
-                  entry={entry}
-                  project={project}
-                  compact={compact}
-                  showEnvironmentName={environmentIdentities.length > 1}
-                  onOpenThread={onOpenThread}
-                  onOpenParent={onOpenParent}
-                />
-              );
-            }
-            if (entry.kind === "input") {
-              return (
-                <UserInputNeedsYouRow
-                  key={entry.id}
-                  entry={entry}
-                  project={project}
-                  compact={compact}
-                  showEnvironmentName={environmentIdentities.length > 1}
-                  onOpenThread={onOpenThread}
-                  onOpenParent={onOpenParent}
-                />
-              );
-            }
-            return (
-              <SimpleNeedsYouRow
-                key={entry.id}
-                entry={entry}
-                project={project}
-                compact={compact}
-                showEnvironmentName={environmentIdentities.length > 1}
-                onOpenThread={onOpenThread}
-                onOpenParent={onOpenParent}
-              />
-            );
-          })}
-        </div>
-      ) : null}
+        if (entry.kind === "approval") {
+          return (
+            <ApprovalNeedsYouRow
+              key={entry.id}
+              entry={entry}
+              project={project}
+              compact={compact}
+              showEnvironmentName={environmentIdentities.length > 1}
+              onOpenThread={onOpenThread}
+              onOpenParent={onOpenParent}
+            />
+          );
+        }
+        if (entry.kind === "input") {
+          return (
+            <UserInputNeedsYouRow
+              key={entry.id}
+              entry={entry}
+              project={project}
+              compact={compact}
+              showEnvironmentName={environmentIdentities.length > 1}
+              onOpenThread={onOpenThread}
+              onOpenParent={onOpenParent}
+            />
+          );
+        }
+        return (
+          <SimpleNeedsYouRow
+            key={entry.id}
+            entry={entry}
+            project={project}
+            compact={compact}
+            showEnvironmentName={environmentIdentities.length > 1}
+            onOpenThread={onOpenThread}
+            onOpenParent={onOpenParent}
+          />
+        );
+      })}
     </div>
   );
 }

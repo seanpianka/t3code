@@ -2,6 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { ThreadPendingApproval } from "@t3tools/client-runtime/state/thread-requests";
 import type {
   EnvironmentId,
+  OrchestrationV2ThreadProjection,
   ProjectId,
   ProviderInstanceId,
   RuntimeRequestId,
@@ -9,7 +10,12 @@ import type {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildApprovalQueue, selectThreadsWithPendingApprovals } from "./approvalQueue.logic";
+import {
+  buildApprovalQueue,
+  buildNeedsYouQueue,
+  extractApprovalEnrichment,
+  selectThreadsWithPendingApprovals,
+} from "./approvalQueue.logic";
 
 function makeThread(
   overrides: Omit<Partial<EnvironmentThreadShell>, "id"> & { id: string },
@@ -305,5 +311,104 @@ describe("approvalQueue.logic", () => {
       expect(result.totalCount).toBe(2);
       expect(result.hiddenByProjectScopeCount).toBe(0);
     }
+  });
+
+  it("extracts sibling file-change paths, diff preview, and fallback assistant reason for generic file-change approvals", () => {
+    const approval = makeApproval({
+      requestId: "req-fc-1",
+      requestKind: "file-change",
+      detail: "Changed files",
+    });
+    const projection = {
+      runs: [{ id: "run-1" }],
+      runtimeRequests: [
+        {
+          id: "req-fc-1",
+          kind: "file-change",
+          status: "pending",
+          nativeRequestRef: { driver: "antigravity", nativeId: "tool-call-42", strength: "weak" },
+        },
+      ],
+      turnItems: [
+        {
+          type: "file_change",
+          runId: "run-1",
+          status: "waiting",
+          nativeItemRef: { driver: "antigravity", nativeId: "tool-call-42", strength: "weak" },
+          fileName: "src/sim/flight_recorder.py",
+          additions: 14,
+          deletions: 3,
+          diffStr: "@@ -1,3 +1,5 @@\n-old()\n+new()",
+        },
+        {
+          type: "approval_request",
+          runId: "run-1",
+          requestId: "req-fc-1",
+          requestKind: "file-change",
+          prompt: "Changed files",
+          nativeItemRef: { driver: "antigravity", nativeId: "tool-call-42", strength: "weak" },
+        },
+      ],
+      visibleTurnItems: [
+        {
+          item: {
+            type: "assistant_message",
+            runId: "run-1",
+            text: "Updating the flight recorder to persist camera pose per frame before running the eval.",
+          },
+        },
+      ],
+    } as unknown as OrchestrationV2ThreadProjection;
+
+    const enrichment = extractApprovalEnrichment(projection, approval);
+    expect(enrichment).not.toBeNull();
+    expect(enrichment?.files).toEqual([
+      { path: "src/sim/flight_recorder.py", additions: 14, deletions: 3 },
+    ]);
+    expect(enrichment?.diffPreview).toContain("+new()");
+    expect(enrichment?.fallbackReason).toContain("Updating the flight recorder");
+  });
+
+  it("separates Approvals strictly before Needs input in buildNeedsYouQueue", () => {
+    const olderInputThread = makeThread({
+      id: "t-input",
+      hasPendingUserInput: true,
+      pendingUserInputAt: "2026-12-08T11:00:00.000Z",
+    });
+    const newerApprovalThread = makeThread({
+      id: "t-approval",
+      hasPendingApprovals: true,
+      updatedAt: "2026-12-08T11:55:00.000Z",
+    });
+    const result = buildNeedsYouQueue({
+      rawApprovals: [
+        {
+          thread: newerApprovalThread,
+          approval: makeApproval({
+            requestId: "req-app",
+            createdAt: "2026-12-08T11:55:00.000Z",
+          }),
+        },
+      ],
+      rawUserInputs: [
+        {
+          thread: olderInputThread,
+          userInput: {
+            requestId: "req-inp" as RuntimeRequestId,
+            createdAt: "2026-12-08T11:00:00.000Z",
+            questions: [],
+            responseCapability: "live",
+            dismissible: false,
+          },
+        },
+      ],
+      allThreads: [olderInputThread, newerApprovalThread],
+      environmentId: "all",
+      sort: "oldest",
+    });
+
+    expect(result.approvalEntries.map((entry) => entry.thread.id)).toEqual(["t-approval"]);
+    expect(result.inputEntries.map((entry) => entry.thread.id)).toEqual(["t-input"]);
+    expect(result.entries.map((entry) => entry.thread.id)).toEqual(["t-approval", "t-input"]);
   });
 });

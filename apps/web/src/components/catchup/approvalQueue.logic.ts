@@ -4,7 +4,13 @@ import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  OrchestrationV2ThreadProjection,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
+
+import { formatCatchUpExcerpt } from "./catchUpQueue.logic";
 
 export interface ApprovalQueueEntry {
   readonly id: string;
@@ -22,9 +28,24 @@ export interface ApprovalQueueEntry {
 
 export type ApprovalQueueSort = "oldest" | "newest";
 
+export interface ApprovalEnrichedFile {
+  readonly path: string;
+  readonly operation?: string;
+  readonly additions?: number;
+  readonly deletions?: number;
+}
+
+export interface ApprovalEnrichment {
+  readonly files: ReadonlyArray<ApprovalEnrichedFile>;
+  readonly diffPreview: string | null;
+  readonly fallbackDetail: string | null;
+  readonly fallbackReason: string | null;
+}
+
 export interface RawThreadApproval {
   readonly thread: EnvironmentThreadShell;
   readonly approval: ThreadPendingApproval;
+  readonly enrichment?: ApprovalEnrichment | null;
 }
 
 export interface RawThreadUserInput {
@@ -49,6 +70,7 @@ export type NeedsYouEntry =
   | (NeedsYouEntryBase & {
       readonly kind: "approval";
       readonly approval: ThreadPendingApproval;
+      readonly enrichment?: ApprovalEnrichment | null;
     })
   | (NeedsYouEntryBase & {
       readonly kind: "input";
@@ -75,12 +97,172 @@ export interface BuildNeedsYouQueueInput {
 
 export interface NeedsYouQueueResult {
   readonly entries: ReadonlyArray<NeedsYouEntry>;
+  readonly approvalEntries: ReadonlyArray<NeedsYouEntry>;
+  readonly inputEntries: ReadonlyArray<NeedsYouEntry>;
   readonly approvalCount: number;
   readonly inputCount: number;
   readonly requestCount: number;
   readonly totalCount: number;
   readonly hiddenByProjectScopeCount: number;
   readonly environmentOptions: ReadonlyArray<ApprovalQueueEnvironmentOption>;
+}
+
+const GENERIC_APPROVAL_DETAILS = new Set([
+  "changed files",
+  "file change",
+  "ran command",
+  "command",
+]);
+
+export function isGenericApprovalDetail(detail: string | undefined): boolean {
+  if (!detail) return true;
+  const trimmed = detail.trim();
+  if (trimmed.length === 0) return true;
+  return GENERIC_APPROVAL_DETAILS.has(trimmed.toLowerCase());
+}
+
+function buildDiffPreview(item: {
+  readonly diffStr?: string | undefined;
+  readonly oldStr?: string | undefined;
+  readonly newStr?: string | undefined;
+}): string | null {
+  const raw =
+    item.diffStr?.trim() ||
+    (item.oldStr !== undefined || item.newStr !== undefined
+      ? [
+          ...(item.oldStr
+            ? item.oldStr
+                .split(/\r?\n/)
+                .slice(0, 12)
+                .map((line) => `- ${line}`)
+            : []),
+          ...(item.newStr
+            ? item.newStr
+                .split(/\r?\n/)
+                .slice(0, 12)
+                .map((line) => `+ ${line}`)
+            : []),
+        ].join("\n")
+      : "");
+  if (!raw) return null;
+  const lines = raw.split(/\r?\n/);
+  if (lines.length <= 24) return raw;
+  return `${lines.slice(0, 24).join("\n")}\n… (${lines.length - 24} more lines)`;
+}
+
+export function extractApprovalEnrichment(
+  projection: OrchestrationV2ThreadProjection,
+  approval: ThreadPendingApproval,
+): ApprovalEnrichment | null {
+  const request = projection.runtimeRequests.find(
+    (candidate) => candidate.id === approval.requestId,
+  );
+  const approvalItem = projection.turnItems.findLast(
+    (candidate) =>
+      candidate.type === "approval_request" && candidate.requestId === approval.requestId,
+  );
+  const targetRunId = approvalItem?.runId ?? projection.runs.at(-1)?.id ?? null;
+  const targetNativeId =
+    approvalItem?.nativeItemRef?.nativeId ?? request?.nativeRequestRef?.nativeId ?? null;
+
+  const files: ApprovalEnrichedFile[] = [];
+  let diffPreview: string | null = null;
+  let fallbackDetail: string | null = null;
+
+  if (approval.requestKind === "file-change") {
+    const matchedFileChange =
+      (targetNativeId !== null
+        ? projection.turnItems.findLast(
+            (candidate) =>
+              candidate.type === "file_change" &&
+              candidate.nativeItemRef?.nativeId === targetNativeId,
+          )
+        : undefined) ??
+      projection.turnItems.findLast(
+        (candidate) =>
+          candidate.type === "file_change" &&
+          (targetRunId === null || candidate.runId === targetRunId) &&
+          (candidate.status === "waiting" || candidate.status === "running"),
+      ) ??
+      projection.turnItems.findLast(
+        (candidate) =>
+          candidate.type === "file_change" &&
+          (targetRunId === null || candidate.runId === targetRunId),
+      );
+
+    if (matchedFileChange && matchedFileChange.type === "file_change") {
+      if (matchedFileChange.changes && matchedFileChange.changes.length > 0) {
+        for (const change of matchedFileChange.changes) {
+          files.push({
+            path: change.path,
+            operation: change.operation,
+          });
+        }
+      } else if (matchedFileChange.fileName) {
+        files.push({
+          path: matchedFileChange.fileName,
+          ...(matchedFileChange.additions !== undefined
+            ? { additions: matchedFileChange.additions }
+            : {}),
+          ...(matchedFileChange.deletions !== undefined
+            ? { deletions: matchedFileChange.deletions }
+            : {}),
+        });
+      }
+      diffPreview = buildDiffPreview(matchedFileChange);
+    }
+  } else if (approval.requestKind === "command" && isGenericApprovalDetail(approval.detail)) {
+    const matchedCommand =
+      (targetNativeId !== null
+        ? projection.turnItems.findLast(
+            (candidate) =>
+              candidate.type === "command_execution" &&
+              candidate.nativeItemRef?.nativeId === targetNativeId,
+          )
+        : undefined) ??
+      projection.turnItems.findLast(
+        (candidate) =>
+          candidate.type === "command_execution" &&
+          (targetRunId === null || candidate.runId === targetRunId) &&
+          (candidate.status === "waiting" || candidate.status === "running"),
+      );
+    if (
+      matchedCommand &&
+      matchedCommand.type === "command_execution" &&
+      matchedCommand.input.trim()
+    ) {
+      fallbackDetail = matchedCommand.input;
+    }
+  }
+
+  let fallbackReason: string | null = null;
+  if (!approval.reason?.trim()) {
+    for (let index = projection.visibleTurnItems.length - 1; index >= 0; index -= 1) {
+      const row = projection.visibleTurnItems[index];
+      if (!row || row.item.type !== "assistant_message") continue;
+      if (targetRunId !== null && row.item.runId !== targetRunId) continue;
+      const text = row.item.text.trim();
+      if (text.length === 0) continue;
+      fallbackReason = formatCatchUpExcerpt(text, 180);
+      break;
+    }
+  }
+
+  if (
+    files.length === 0 &&
+    diffPreview === null &&
+    fallbackDetail === null &&
+    fallbackReason === null
+  ) {
+    return null;
+  }
+
+  return {
+    files,
+    diffPreview,
+    fallbackDetail,
+    fallbackReason,
+  };
 }
 
 export interface BuildApprovalQueueInput {
@@ -309,7 +491,7 @@ export function buildNeedsYouQueue(input: BuildNeedsYouQueueInput): NeedsYouQueu
     return true;
   };
 
-  for (const { thread, approval } of input.rawApprovals) {
+  for (const { thread, approval, enrichment } of input.rawApprovals) {
     if (thread.deletedAt !== null || thread.archivedAt !== null) continue;
     const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
     approvalThreadKeysWithDetails.add(key);
@@ -323,6 +505,7 @@ export function buildNeedsYouQueue(input: BuildNeedsYouQueueInput): NeedsYouQueu
       ),
       kind: "approval",
       approval,
+      ...(enrichment !== undefined ? { enrichment } : {}),
     });
   }
 
@@ -382,25 +565,30 @@ export function buildNeedsYouQueue(input: BuildNeedsYouQueueInput): NeedsYouQueu
     });
   }
 
-  const filtered = scopedEntries
-    .filter(
-      (entry) =>
-        input.environmentId === "all" || entry.thread.environmentId === input.environmentId,
-    )
-    .toSorted((left, right) => {
-      const timeDelta =
-        input.sort === "oldest"
-          ? left.createdAtMs - right.createdAtMs
-          : right.createdAtMs - left.createdAtMs;
-      return timeDelta || left.id.localeCompare(right.id);
-    });
+  const sortByTime = (left: NeedsYouEntry, right: NeedsYouEntry) => {
+    const timeDelta =
+      input.sort === "oldest"
+        ? left.createdAtMs - right.createdAtMs
+        : right.createdAtMs - left.createdAtMs;
+    return timeDelta || left.id.localeCompare(right.id);
+  };
 
-  let approvalCount = 0;
+  const envFiltered = scopedEntries.filter(
+    (entry) => input.environmentId === "all" || entry.thread.environmentId === input.environmentId,
+  );
+  const approvalEntries = envFiltered
+    .filter((entry) => entry.kind === "approval" || entry.kind === "approval-loading")
+    .toSorted(sortByTime);
+  const inputEntries = envFiltered
+    .filter((entry) => entry.kind !== "approval" && entry.kind !== "approval-loading")
+    .toSorted(sortByTime);
+  const filtered = [...approvalEntries, ...inputEntries];
+
+  const approvalCount = approvalEntries.length;
   let inputCount = 0;
   let requestCount = 0;
-  for (const entry of filtered) {
-    if (entry.kind === "approval" || entry.kind === "approval-loading") approvalCount += 1;
-    else if (entry.kind === "input" || entry.kind === "input-loading") inputCount += 1;
+  for (const entry of inputEntries) {
+    if (entry.kind === "input" || entry.kind === "input-loading") inputCount += 1;
     else requestCount += 1;
   }
 
@@ -414,6 +602,8 @@ export function buildNeedsYouQueue(input: BuildNeedsYouQueueInput): NeedsYouQueu
 
   return {
     entries: filtered,
+    approvalEntries,
+    inputEntries,
     approvalCount,
     inputCount,
     requestCount,

@@ -5,6 +5,13 @@ import type { CatchUpFilterChip, CatchUpView, CatchUpWindow } from "./catchUpQue
 
 export type CatchUpDockPlacement = "right" | "left";
 export type CatchUpProjectScope = "follow-sidebar" | "all";
+export type CatchUpSectionId = "approvals" | "input" | "feed";
+
+const DEFAULT_COLLAPSED_SECTIONS: Readonly<Record<CatchUpSectionId, boolean>> = {
+  approvals: false,
+  input: false,
+  feed: false,
+};
 
 export const CATCH_UP_RIGHT_PANE_MIN_WIDTH = 320;
 export const CATCH_UP_RIGHT_PANE_MAX_WIDTH = 560;
@@ -101,7 +108,7 @@ interface CatchUpStoreState {
   open: boolean;
   view: CatchUpView;
   activeFilters: ReadonlyArray<CatchUpFilterChip>;
-  stickyCollapsed: boolean;
+  collapsedSections: Readonly<Record<CatchUpSectionId, boolean>>;
   timeWindow: CatchUpWindow;
   environmentId: EnvironmentId | "all";
   showDismissed: boolean;
@@ -122,8 +129,8 @@ interface CatchUpStoreState {
   toggleFilter: (filter: CatchUpFilterChip) => void;
   setActiveFilters: (filters: ReadonlyArray<CatchUpFilterChip>) => void;
   clearFilters: () => void;
-  setStickyCollapsed: (collapsed: boolean) => void;
-  toggleStickyCollapsed: () => void;
+  toggleSectionCollapsed: (section: CatchUpSectionId) => void;
+  setSectionCollapsed: (section: CatchUpSectionId, collapsed: boolean) => void;
   setTimeWindow: (timeWindow: CatchUpWindow) => void;
   setEnvironmentId: (environmentId: EnvironmentId | "all") => void;
   setShowDismissed: (showDismissed: boolean) => void;
@@ -140,7 +147,7 @@ export const useCatchUpStore = create<CatchUpStoreState>((set) => ({
   open: false,
   view: "queue",
   activeFilters: [],
-  stickyCollapsed: false,
+  collapsedSections: DEFAULT_COLLAPSED_SECTIONS,
   timeWindow: "1h",
   environmentId: "all",
   showDismissed: false,
@@ -172,8 +179,20 @@ export const useCatchUpStore = create<CatchUpStoreState>((set) => ({
     }),
   setActiveFilters: (filters) => set({ view: "queue", activeFilters: [...filters] }),
   clearFilters: () => set({ activeFilters: [] }),
-  setStickyCollapsed: (collapsed) => set({ stickyCollapsed: collapsed }),
-  toggleStickyCollapsed: () => set((state) => ({ stickyCollapsed: !state.stickyCollapsed })),
+  toggleSectionCollapsed: (section) =>
+    set((state) => ({
+      collapsedSections: {
+        ...state.collapsedSections,
+        [section]: !state.collapsedSections[section],
+      },
+    })),
+  setSectionCollapsed: (section, collapsed) =>
+    set((state) => ({
+      collapsedSections: {
+        ...state.collapsedSections,
+        [section]: collapsed,
+      },
+    })),
   setTimeWindow: (timeWindow) => set({ timeWindow }),
   setEnvironmentId: (environmentId) => set({ environmentId }),
   setShowDismissed: (showDismissed) => set({ showDismissed }),

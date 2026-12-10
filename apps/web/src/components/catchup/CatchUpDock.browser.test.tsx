@@ -408,7 +408,7 @@ function setupFixture() {
     open: false,
     view: "queue",
     activeFilters: [],
-    stickyCollapsed: false,
+    collapsedSections: { approvals: false, input: false, feed: false },
     timeWindow: "all",
     environmentId: "all",
     showDismissed: false,
@@ -427,7 +427,7 @@ function setupFixture() {
       open: false,
       view: "queue",
       activeFilters: [],
-      stickyCollapsed: false,
+      collapsedSections: { approvals: false, input: false, feed: false },
       timeWindow: "all",
       environmentId: "all",
       showDismissed: false,
@@ -486,10 +486,29 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
 
-    // Sticky Needs You zone shows both amber approvals and blue user inputs above the unread feed.
-    expect(screen.container.querySelector('[data-slot="catch-up-needs-you-zone"]')).not.toBeNull();
+    // Single scroll view renders separated collapsible sections in order: Approvals -> Needs input -> Feed.
+    expect(
+      screen.container.querySelector('[data-slot="catch-up-section-header-approvals"]'),
+    ).not.toBeNull();
+    expect(
+      screen.container.querySelector('[data-slot="catch-up-section-header-input"]'),
+    ).not.toBeNull();
+    expect(
+      screen.container.querySelector('[data-slot="catch-up-section-header-feed"]'),
+    ).not.toBeNull();
     expect(screen.container.querySelectorAll('[data-needs-you-kind="approval"]').length).toBe(2);
     expect(screen.container.querySelectorAll('[data-needs-you-kind="input"]').length).toBe(1);
+
+    // Collapsing the Needs input section hides its cards while keeping Approvals and Feed visible.
+    await userEvent.click(screen.getByTestId("catch-up-section-toggle-input"));
+    await vi.waitFor(() => {
+      expect(screen.container.querySelectorAll('[data-needs-you-kind="input"]').length).toBe(0);
+      expect(screen.container.querySelectorAll('[data-needs-you-kind="approval"]').length).toBe(2);
+    });
+    await userEvent.click(screen.getByTestId("catch-up-section-toggle-input"));
+    await vi.waitFor(() => {
+      expect(screen.container.querySelectorAll('[data-needs-you-kind="input"]').length).toBe(1);
+    });
 
     // Chip bar renders in Option B order and disables chips with 0 events (Failed = 0 here).
     const failedChip = screen.container.querySelector<HTMLButtonElement>(
@@ -540,10 +559,15 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     expect(useCatchUpStore.getState().open).toBe(true);
     expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
 
-    // Clicking the Unread chip hides the sticky Needs You zone and isolates unread rows.
+    // Clicking the Unread chip hides the Approvals and Needs input sections and isolates unread rows.
     await userEvent.click(screen.getByTestId("catch-up-chip-unread"));
     await vi.waitFor(() => {
-      expect(screen.container.querySelector('[data-slot="catch-up-needs-you-zone"]')).toBeNull();
+      expect(
+        screen.container.querySelector('[data-slot="catch-up-section-header-approvals"]'),
+      ).toBeNull();
+      expect(
+        screen.container.querySelector('[data-slot="catch-up-section-header-input"]'),
+      ).toBeNull();
       expect(screen.container.querySelectorAll('[data-slot="catch-up-row"]').length).toBe(
         initialRowCount,
       );
