@@ -1,7 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ThreadPendingApproval } from "@t3tools/client-runtime/state/thread-requests";
+import type {
+  ThreadPendingApproval,
+  ThreadPendingUserInput,
+} from "@t3tools/client-runtime/state/thread-requests";
 import {
   EnvironmentId,
   MessageId,
@@ -20,7 +23,7 @@ import "~/index.css";
 import { act, render } from "../../../test/render";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
-import type { RawThreadApproval } from "./approvalQueue.logic";
+import type { RawThreadApproval, RawThreadUserInput } from "./approvalQueue.logic";
 import { CATCH_UP_RIGHT_PANE_DEFAULT_WIDTH, useCatchUpStore } from "./catchUpStore";
 
 const ENV_MAC = EnvironmentId.make("env-mac");
@@ -37,6 +40,7 @@ const mockState = vi.hoisted(() => ({
     ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>
   >,
   rawApprovalsAtom: null as unknown as Atom.Writable<ReadonlyArray<RawThreadApproval>>,
+  rawUserInputsAtom: null as unknown as Atom.Writable<ReadonlyArray<RawThreadUserInput>>,
   keybindingsAtom: null as unknown as Atom.Atom<unknown>,
   projectGroups: [] as ReadonlyArray<SidebarProjectSnapshot>,
   settleThread: vi.fn(async () => undefined),
@@ -72,6 +76,7 @@ vi.mock(import("../../state/threads"), async (original) => {
     threadEnvironment: {
       ...actual.threadEnvironment,
       respondToApproval: {} as never,
+      respondToUserInput: {} as never,
     } as never,
   };
 });
@@ -157,8 +162,12 @@ vi.mock(import("./approvalQueueAtoms"), async () => {
   mockState.rawApprovalsAtom = ReactivityAtom.make<ReadonlyArray<RawThreadApproval>>([]).pipe(
     ReactivityAtom.keepAlive,
   );
+  mockState.rawUserInputsAtom = ReactivityAtom.make<ReadonlyArray<RawThreadUserInput>>([]).pipe(
+    ReactivityAtom.keepAlive,
+  );
   return {
     allPendingApprovalsAtom: mockState.rawApprovalsAtom,
+    allPendingUserInputsAtom: mockState.rawUserInputsAtom,
   };
 });
 
@@ -259,6 +268,27 @@ function makeApproval(requestId: string, detail: string): ThreadPendingApproval 
   };
 }
 
+function makeUserInput(requestId: string, question: string): ThreadPendingUserInput {
+  return {
+    requestId: RuntimeRequestId.make(requestId),
+    createdAt: "2026-12-08T11:56:00.000Z",
+    questions: [
+      {
+        id: "q-1",
+        header: "Deploy target",
+        question,
+        multiSelect: false,
+        options: [
+          { label: "Staging", description: "Deploy to staging first" },
+          { label: "Production", description: "Deploy directly to production" },
+        ],
+      },
+    ],
+    responseCapability: "live",
+    dismissible: false,
+  };
+}
+
 function setupFixture() {
   const stack = new DisposableStack();
   window.localStorage.clear();
@@ -322,6 +352,14 @@ function setupFixture() {
     hasPendingApprovals: true,
     updatedAt: "2026-12-08T11:57:00.000Z",
   });
+  const alphaInputThread = makeThread({
+    id: "thread-alpha-input",
+    projectId: PROJ_ALPHA,
+    title: "Alpha Input Thread",
+    hasPendingUserInput: true,
+    pendingUserInputAt: "2026-12-08T11:59:00.000Z",
+    updatedAt: "2026-12-08T11:59:00.000Z",
+  });
 
   const registry = AtomRegistry.make();
   mockState.threadsAtom = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([
@@ -330,6 +368,7 @@ function setupFixture() {
     betaUnread,
     alphaApprovalThread,
     betaApprovalThread,
+    alphaInputThread,
   ]);
   mockState.projectsAtom = Atom.make<ReadonlyArray<EnvironmentProject>>([
     alphaProject,
@@ -349,6 +388,12 @@ function setupFixture() {
       approval: makeApproval("req-beta", "pnpm test beta"),
     },
   ]);
+  registry.set(mockState.rawUserInputsAtom, [
+    {
+      thread: alphaInputThread,
+      userInput: makeUserInput("req-input-alpha", "Which environment should I target?"),
+    },
+  ]);
   mockState.projectGroups = [
     makeProjectGroup(ALPHA_GROUP_KEY, alphaProject),
     makeProjectGroup(BETA_GROUP_KEY, betaProject),
@@ -360,7 +405,9 @@ function setupFixture() {
 
   useCatchUpStore.setState({
     open: false,
-    mode: "unread",
+    view: "queue",
+    activeFilters: [],
+    stickyCollapsed: false,
     timeWindow: "all",
     environmentId: "all",
     showDismissed: false,
@@ -377,7 +424,9 @@ function setupFixture() {
   stack.defer(() => {
     useCatchUpStore.setState({
       open: false,
-      mode: "unread",
+      view: "queue",
+      activeFilters: [],
+      stickyCollapsed: false,
       timeWindow: "all",
       environmentId: "all",
       showDismissed: false,
@@ -436,8 +485,19 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
 
+    // Sticky Needs You zone shows both amber approvals and blue user inputs above the unread feed.
+    expect(screen.container.querySelector('[data-slot="catch-up-needs-you-zone"]')).not.toBeNull();
+    expect(screen.container.querySelectorAll('[data-needs-you-kind="approval"]').length).toBe(2);
+    expect(screen.container.querySelectorAll('[data-needs-you-kind="input"]').length).toBe(1);
+
+    // Chip bar renders in Option B order and disables chips with 0 events (Failed = 0 here).
+    const failedChip = screen.container.querySelector<HTMLButtonElement>(
+      '[data-testid="catch-up-chip-failed"]',
+    )!;
+    expect(failedChip.disabled).toBe(true);
+
     const initialRowCount = screen.container.querySelectorAll('[data-slot="catch-up-row"]').length;
-    expect(initialRowCount).toBe(5);
+    expect(initialRowCount).toBe(3);
 
     const composer = screen.getByRole("textbox", { name: "Chat composer" });
     await userEvent.click(composer);
@@ -461,15 +521,28 @@ describe("Catch-Up dockable & project-scoped UI", () => {
       );
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Alpha Unread Thread" }));
+    // Clicking the row container (outside the title button) opens the thread.
+    const row = screen.container.querySelector<HTMLElement>(
+      '[data-catch-up-row="env-mac:thread-beta-1"]',
+    )!;
+    await userEvent.click(row);
 
     await vi.waitFor(() => {
-      expect(screen.router?.state.location.pathname).toBe("/env-mac/thread-alpha-1");
+      expect(screen.router?.state.location.pathname).toBe("/env-mac/thread-beta-1");
     });
     expect(useCatchUpStore.getState().open).toBe(true);
     expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
 
-    // Pressing Escape while a button inside the docked pane has focus closes it.
+    // Clicking the Unread chip hides the sticky Needs You zone and isolates unread rows.
+    await userEvent.click(screen.getByTestId("catch-up-chip-unread"));
+    await vi.waitFor(() => {
+      expect(screen.container.querySelector('[data-slot="catch-up-needs-you-zone"]')).toBeNull();
+      expect(screen.container.querySelectorAll('[data-slot="catch-up-row"]').length).toBe(
+        initialRowCount - 1,
+      );
+    });
+
+    // Pressing Escape while inside the docked pane closes it.
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => {
       expect(useCatchUpStore.getState().open).toBe(false);
@@ -478,7 +551,7 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     });
   });
 
-  it("toggles dock placement between the right pane and the left sidebar shelf while preserving mode", async () => {
+  it("toggles dock placement between the right pane and the left sidebar shelf while preserving filters", async () => {
     await page.viewport(1280, 800);
     using fixture = setupFixture();
 
@@ -496,7 +569,7 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     )!;
 
     await act(() => {
-      useCatchUpStore.getState().openCatchUp({ mode: "approvals" });
+      useCatchUpStore.getState().openCatchUp({ view: "queue", filters: ["needs-you"] });
     });
 
     await vi.waitFor(() => {
@@ -515,7 +588,7 @@ describe("Catch-Up dockable & project-scoped UI", () => {
 
     await vi.waitFor(() => {
       expect(useCatchUpStore.getState().dockPlacement).toBe("left");
-      expect(useCatchUpStore.getState().mode).toBe("approvals");
+      expect(useCatchUpStore.getState().activeFilters).toEqual(["needs-you"]);
       expect(sidebarWrapper.getAttribute("data-sidebar-state")).toBe("expanded");
       expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("0px");
       expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).toBeNull();
@@ -528,6 +601,7 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     await expect
       .element(screen.getByRole("button", { name: "Alpha Approval Thread" }))
       .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Alpha Input Thread" })).toBeVisible();
     expect(leftShelf.scrollWidth).toBeLessThanOrEqual(leftShelf.clientWidth);
 
     // Close, collapse sidebar, and reopen directly while docked left to verify universal auto-expand.
@@ -565,14 +639,14 @@ describe("Catch-Up dockable & project-scoped UI", () => {
 
     await vi.waitFor(() => {
       expect(useCatchUpStore.getState().dockPlacement).toBe("right");
-      expect(useCatchUpStore.getState().mode).toBe("approvals");
+      expect(useCatchUpStore.getState().activeFilters).toEqual(["needs-you"]);
       expect(sidebarWrapper.style.getPropertyValue("--catch-up-right-pane-width")).toBe("420px");
       expect(screen.container.querySelector('[data-slot="catch-up-right-pane"]')).not.toBeNull();
       expect(screen.container.querySelector('[data-slot="catch-up-left-shelf"]')).toBeNull();
     });
   });
 
-  it("scopes both Unread and Approvals queues to the active sidebar project and allows showing all projects", async () => {
+  it("scopes both Needs You and feed items to the active sidebar project and allows showing all projects", async () => {
     await page.viewport(1280, 800);
     using fixture = setupFixture();
 
@@ -588,32 +662,27 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     );
 
     await act(() => {
-      useCatchUpStore.getState().openCatchUp({ mode: "unread" });
+      useCatchUpStore.getState().openCatchUp({ view: "queue", filters: [] });
     });
 
     await expect.element(screen.getByRole("button", { name: "Alpha Unread Thread" })).toBeVisible();
     await expect
+      .element(screen.getByRole("button", { name: "Alpha Approval Thread" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Alpha Input Thread" })).toBeVisible();
+    await expect
       .element(screen.getByRole("button", { name: "Beta Unread Thread" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Beta Approval Thread" }))
       .not.toBeInTheDocument();
     await expect.element(screen.getByTestId("catch-up-hidden-scope-bar")).toBeVisible();
     await expect
       .element(screen.getByTestId("catch-up-project-scope-trigger"))
       .toHaveTextContent("Alpha");
 
-    await act(() => {
-      useCatchUpStore.getState().setMode("approvals");
-    });
-
-    await expect
-      .element(screen.getByRole("button", { name: "Alpha Approval Thread" }))
-      .toBeVisible();
-    await expect
-      .element(screen.getByRole("button", { name: "Beta Approval Thread" }))
-      .not.toBeInTheDocument();
-    await expect.element(screen.getByTestId("approval-queue-hidden-scope-bar")).toBeVisible();
-
     await userEvent.click(
-      screen.getByTestId("approval-queue-hidden-scope-bar").getByRole("button", {
+      screen.getByTestId("catch-up-hidden-scope-bar").getByRole("button", {
         name: "Show all",
       }),
     );
@@ -621,14 +690,8 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     await expect
       .element(screen.getByRole("button", { name: "Beta Approval Thread" }))
       .toBeVisible();
-    await expect
-      .element(screen.getByTestId("approval-queue-hidden-scope-bar"))
-      .not.toBeInTheDocument();
-    expect(useCatchUpStore.getState().projectScope).toBe("all");
-
-    await act(() => {
-      useCatchUpStore.getState().setMode("unread");
-    });
     await expect.element(screen.getByRole("button", { name: "Beta Unread Thread" })).toBeVisible();
+    await expect.element(screen.getByTestId("catch-up-hidden-scope-bar")).not.toBeInTheDocument();
+    expect(useCatchUpStore.getState().projectScope).toBe("all");
   });
 });

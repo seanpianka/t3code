@@ -6249,7 +6249,7 @@
   "43bf8f748f083289": "다음 작업 영역으로 포커스 이동",
   "b67bb846c01caafa": "이전 작업 영역으로 포커스 이동",
   "a2f71beae8437a22": "Open Catch-Up queue",
-  "0ffbe9fe3661ec07": "Open Approval queue",
+  "7f687c182340cfff": "Open Needs You queue",
   "0c4bacca70feae15": "왼쪽 사이드바에 Catch-Up 도킹",
   "a80770aac4db129c": "오른쪽에 Catch-Up 도킹",
   "48b6adf0eae2fc51": "Toggle fullscreen markdown composer",
@@ -8804,25 +8804,33 @@
   "55dad40c1a001159": "Explain why you're declining or how to redirect...",
   "40be1f58f97e1118": "Send & decline",
   "74302cad49751327": "피드백과 함께 거절",
-  "9b3574f611ce2ff5": "No pending approvals",
-  "399ea6450e2f3b73": [["project"], "에 대기 중인 승인이 없습니다."],
-  "d3f1b26ce71e2ac1": [
+  "519824ce2f378ab0": "Failed to submit answer.",
+  "3fd4d74c89b5d0b5": ["Input needed from ", ["title"]],
+  "ab3eb29c2afd79f9": "Needs input",
+  "771e9f0a86645972": [
     [
       "count",
       "plural",
       {
-        "other": ["선택한 프로젝트 ", ["count"], "개에 대기 중인 승인이 없습니다."]
+        "one": ["+", ["count"], " more question"],
+        "other": ["+", ["count"], " more questions"]
       }
     ]
   ],
-  "ebdb1bb510b5754a": "선택한 프로젝트 범위에 대기 중인 승인이 없습니다.",
-  "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "1772e13d01f01aa7": "Type your answer...",
+  "e72fde0355deef79": "Send answer",
+  "fa9bd1a16bc85e25": "Answer in thread",
+  "4b4347a583a51a97": "Needs you",
+  "519b5d35bf48ecba": "오래된순",
+  "c1b811c0d252c23e": "최신순",
   "36bfe351df8e3ac3": "프로바이더 프로세스가 종료되었습니다. 스레드를 열어 중단하거나 다시 시작하세요.",
   "bfbe1005e1ecdc42": ["확인 대기열 (승인 대기 ", ["count"], "건)"],
+  "9a2643500e05f410": ["Catch-Up Queue (", ["count"], " waiting for input)"],
   "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
   "1f9459758e17aee4": "Catch-Up Queue",
   "525352bd5a30c99b": ["확인 대기열 (", ["shortcut"], ")"],
   "0c89e52995d4d0f0": ["승인 대기 ", ["count"], "건 (", ["shortcut"], ")"],
+  "8b65dbbe3f6a4751": [["count"], " waiting for input (", ["shortcut"], ")"],
   "13540218591f694b": ["읽지 않음 ", ["count"], "건"],
   "5d3f115c336d1af0": [
     [
@@ -8861,7 +8869,6 @@
     ]
   ],
   "74f2a3cac928b01b": "모두 표시",
-  "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "8e4718c779c60cce": "Settled",
   "33db9717f03232b4": "Unread",
@@ -8880,8 +8887,7 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
-  "688fefe633059e3b": "Approvals",
-  "ac29b0467dc525e8": "Recent",
+  "66d8ce9bce312ec5": "Unsettled",
   "f0a09cc6e2ab64f8": "15m",
   "d87aed5a50460067": "1h",
   "da798484bebd1530": "4h",
@@ -8890,9 +8896,15 @@
   "77b412babfa42110": "All machines",
   "03a32036909f17c5": "왼쪽 사이드바에 도킹",
   "157d29b63b9f14a6": "오른쪽에 도킹",
+  "ac29b0467dc525e8": "Recent",
   "92341d532699ab0b": "Catch-Up",
   "403e285c3f647471": "Mark all read",
+  "8ba07a6c3bbf67c0": "Back to Catch-Up queue",
+  "01f1a97fe891cf28": "Recent history",
+  "e3f0906005b0f510": "Back to queue",
   "38f796092bf8ccab": "닫기",
+  "78dc9733c8f5b2fa": ["기간: ", ["window"]],
+  "08cf55be51714b70": "Filter catch-up queue",
   "d21a23d024863b33": ["프로젝트 범위: ", ["project"]],
   "63a9a19d5caa9219": [
     "프로젝트 범위: ",
@@ -8926,13 +8938,19 @@
     ],
     ")"
   ],
-  "519b5d35bf48ecba": "오래된순",
-  "c1b811c0d252c23e": "최신순",
-  "78dc9733c8f5b2fa": ["기간: ", ["window"]],
   "d0f42a068aa97d50": ["머신: ", ["machine"]],
   "274d58df44f692d0": "All caught up",
-  "4ad5e6d09faf0e63": [["project"], "에 읽지 않은 완료 또는 대기 중인 요청이 없습니다."],
   "3af0242910b7aef1": [["project"], "에서 완료되거나 정리된 스레드가 없습니다."],
+  "4ad5e6d09faf0e63": [["project"], "에 읽지 않은 완료 또는 대기 중인 요청이 없습니다."],
+  "1f45a845b1b59deb": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["선택한 프로젝트 ", ["count"], "개에서 완료되거나 정리된 스레드가 없습니다."]
+      }
+    ]
+  ],
   "4375d705abf54a7c": [
     [
       "count",
@@ -8946,20 +8964,12 @@
       }
     ]
   ],
-  "1f45a845b1b59deb": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["선택한 프로젝트 ", ["count"], "개에서 완료되거나 정리된 스레드가 없습니다."]
-      }
-    ]
-  ],
   "36312733c3be79ed": "선택한 프로젝트 범위에 일치하는 항목이 없습니다.",
-  "8581823cde47e5b8": "No unread completions or pending requests.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
+  "561ae1cf6cb975c1": "No pending requests, failures, or unread completions.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
+  "8476ccbf84da91cf": "Approve or answer inline across all machines",
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
@@ -8967,7 +8977,7 @@
   "5faa6bbcf9ef7b3a": ["숨김 (", ["count"], ")"],
   "eaa44c884905fdbc": "Restore all",
   "ad2d8127ca542381": "Catch-Up 창 크기 조절",
-  "fd9130d465678505": "승인",
+  "b8b013352c1a55af": "Recent history",
   "5faecccbf0bea1d9": "확인 대기열",
   "4ece402ab42212cd": [["seconds"], "초"],
   "8e4c1631604e90ae": [["minutes"], "분 ", ["seconds"], "초"],

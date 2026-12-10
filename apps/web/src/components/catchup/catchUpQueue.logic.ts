@@ -27,7 +27,9 @@ export type CatchUpKind =
   | "settled"
   | "completed";
 
-export type CatchUpMode = "unread" | "approvals" | "recent";
+export type CatchUpView = "queue" | "recent";
+
+export type CatchUpFilterChip = "needs-you" | "unread" | "unsettled" | "failed";
 
 export type CatchUpWindow = "15m" | "1h" | "4h" | "today" | "all";
 
@@ -56,7 +58,11 @@ export interface CatchUpEnvironmentOption {
 
 export interface CatchUpQueueResult {
   readonly items: ReadonlyArray<CatchUpItem>;
+  readonly effectiveFilters: ReadonlyArray<CatchUpFilterChip>;
+  readonly needsYouCount: number;
   readonly unreadCount: number;
+  readonly unsettledCount: number;
+  readonly failedCount: number;
   readonly recentSettledCount: number;
   readonly dismissedCount: number;
   readonly hiddenByProjectScopeCount: number;
@@ -117,7 +123,9 @@ export interface CatchUpRecap {
 export interface DeriveCatchUpQueueInput {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly nowMs: number;
-  readonly mode: CatchUpMode;
+  readonly view: CatchUpView;
+  readonly activeFilters?: ReadonlyArray<CatchUpFilterChip>;
+  readonly needsYouCountOverride?: number;
   readonly timeWindow: CatchUpWindow;
   readonly environmentId: EnvironmentId | "all";
   readonly showDismissed: boolean;
@@ -360,24 +368,82 @@ function resolveRunDurationMs(thread: EnvironmentThreadShell): number | null {
   return endMs - startMs;
 }
 
-function matchesCatchUpMode(
-  mode: CatchUpMode,
-  item: { readonly needsAttention: boolean; readonly isUnread: boolean },
+function isNeedsYouKind(kind: CatchUpKind): boolean {
+  return kind === "approval" || kind === "input" || kind === "request";
+}
+
+function isFailedKind(kind: CatchUpKind): boolean {
+  return kind === "failed" || kind === "limited";
+}
+
+function matchesFailedBucket(item: {
+  readonly kind: CatchUpKind;
+  readonly isSettled: boolean;
+  readonly isUnread: boolean;
+}): boolean {
+  return isFailedKind(item.kind) && (!item.isSettled || item.isUnread);
+}
+
+function matchesUnreadBucket(item: {
+  readonly kind: CatchUpKind;
+  readonly isUnread: boolean;
+}): boolean {
+  return (item.kind === "completed" || item.kind === "settled") && item.isUnread;
+}
+
+function matchesUnsettledBucket(item: {
+  readonly kind: CatchUpKind;
+  readonly isSettled: boolean;
+}): boolean {
+  return item.kind === "completed" && !item.isSettled;
+}
+
+function feedUrgencyRank(item: { readonly kind: CatchUpKind; readonly isUnread: boolean }): number {
+  if (isFailedKind(item.kind)) return 0;
+  if (item.isUnread) return 1;
+  return 2;
+}
+
+function matchesQueueFeed(
+  item: {
+    readonly kind: CatchUpKind;
+    readonly isSettled: boolean;
+    readonly isUnread: boolean;
+  },
+  effectiveFilters: ReadonlyArray<CatchUpFilterChip>,
 ): boolean {
-  if (mode === "unread") return item.isUnread || item.needsAttention;
-  return true;
+  if (isNeedsYouKind(item.kind)) return false;
+  if (effectiveFilters.length === 0) {
+    return matchesFailedBucket(item) || matchesUnreadBucket(item);
+  }
+  for (const filter of effectiveFilters) {
+    if (filter === "failed" && matchesFailedBucket(item)) return true;
+    if (filter === "unread" && matchesUnreadBucket(item)) return true;
+    if (filter === "unsettled" && matchesUnsettledBucket(item)) return true;
+  }
+  return false;
 }
 
 export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueueResult {
   const nowIso = new Date(input.nowMs).toISOString();
   const cutoffMs =
-    input.mode === "recent" ? resolveCatchUpWindowCutoffMs(input.timeWindow, input.nowMs) : null;
+    input.view === "recent" ? resolveCatchUpWindowCutoffMs(input.timeWindow, input.nowMs) : null;
   const activeProjectScope =
     input.scopedProjectKeys && input.scopedProjectKeys.size > 0 ? input.scopedProjectKeys : null;
+  const requestedFilters = input.activeFilters ?? [];
   const candidates: CatchUpItem[] = [];
+  const hiddenCandidates: Array<{
+    readonly kind: CatchUpKind;
+    readonly isSettled: boolean;
+    readonly isUnread: boolean;
+    readonly isDismissed: boolean;
+    readonly eventAtMs: number;
+  }> = [];
+  let needsYouCount = 0;
   let unreadCount = 0;
+  let unsettledCount = 0;
+  let failedCount = 0;
   let recentSettledCount = 0;
-  let hiddenByProjectScopeCount = 0;
 
   for (const thread of input.threads) {
     if (thread.deletedAt !== null || thread.archivedAt !== null) continue;
@@ -400,17 +466,35 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
     if (!matchesProjectScope) {
       if (
         (cutoffMs === null || classified.eventAtMs >= cutoffMs) &&
-        matchesCatchUpMode(input.mode, classified) &&
         (!isDismissed || input.showDismissed) &&
         (input.environmentId === "all" || thread.environmentId === input.environmentId)
       ) {
-        hiddenByProjectScopeCount += 1;
+        hiddenCandidates.push({
+          kind: classified.kind,
+          isSettled: classified.isSettled,
+          isUnread: classified.isUnread,
+          isDismissed,
+          eventAtMs: classified.eventAtMs,
+        });
       }
       continue;
     }
 
-    if (!isDismissed && (classified.isUnread || classified.needsAttention)) {
-      unreadCount += 1;
+    const matchesEnvironment =
+      input.environmentId === "all" || thread.environmentId === input.environmentId;
+    if (!isDismissed && matchesEnvironment) {
+      if (isNeedsYouKind(classified.kind)) {
+        needsYouCount += 1;
+      }
+      if (matchesUnreadBucket(classified)) {
+        unreadCount += 1;
+      }
+      if (matchesUnsettledBucket(classified)) {
+        unsettledCount += 1;
+      }
+      if (matchesFailedBucket(classified)) {
+        failedCount += 1;
+      }
     }
     if (
       classified.isSettled &&
@@ -444,14 +528,42 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
     });
   }
 
-  const modeMatching = candidates.filter((item) => {
-    if (cutoffMs !== null && item.eventAtMs < cutoffMs) return false;
-    return matchesCatchUpMode(input.mode, item);
+  const effectiveNeedsYouCount = Math.max(needsYouCount, input.needsYouCountOverride ?? 0);
+  const countByFilter: Record<CatchUpFilterChip, number> = {
+    "needs-you": effectiveNeedsYouCount,
+    unread: unreadCount,
+    unsettled: unsettledCount,
+    failed: failedCount,
+  };
+  const effectiveFilters =
+    input.view === "queue" ? requestedFilters.filter((filter) => countByFilter[filter] > 0) : [];
+
+  let hiddenByProjectScopeCount = 0;
+  for (const hidden of hiddenCandidates) {
+    if (input.view === "recent") {
+      hiddenByProjectScopeCount += 1;
+    } else if (
+      (effectiveFilters.length === 0 &&
+        (isNeedsYouKind(hidden.kind) ||
+          matchesFailedBucket(hidden) ||
+          matchesUnreadBucket(hidden))) ||
+      (effectiveFilters.includes("needs-you") && isNeedsYouKind(hidden.kind)) ||
+      matchesQueueFeed(hidden, effectiveFilters)
+    ) {
+      hiddenByProjectScopeCount += 1;
+    }
+  }
+
+  const viewMatching = candidates.filter((item) => {
+    if (input.view === "recent") {
+      return cutoffMs === null || item.eventAtMs >= cutoffMs;
+    }
+    return matchesQueueFeed(item, effectiveFilters);
   });
 
   const envCounts = new Map<EnvironmentId, { label: string; count: number }>();
   let dismissedCount = 0;
-  for (const item of modeMatching) {
+  for (const item of viewMatching) {
     if (item.isDismissed) {
       dismissedCount += 1;
       if (!input.showDismissed) continue;
@@ -467,7 +579,7 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
     }
   }
 
-  const filtered = modeMatching
+  const filtered = viewMatching
     .filter((item) => {
       if (!input.showDismissed && item.isDismissed) return false;
       if (input.environmentId !== "all" && item.thread.environmentId !== input.environmentId) {
@@ -475,12 +587,17 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
       }
       return true;
     })
-    .toSorted(
-      (left, right) =>
+    .toSorted((left, right) => {
+      if (input.view === "queue") {
+        const urgencyDelta = feedUrgencyRank(left) - feedUrgencyRank(right);
+        if (urgencyDelta !== 0) return urgencyDelta;
+      }
+      return (
         right.eventAtMs - left.eventAtMs ||
         left.thread.id.localeCompare(right.thread.id) ||
-        left.thread.environmentId.localeCompare(right.thread.environmentId),
-    );
+        left.thread.environmentId.localeCompare(right.thread.environmentId)
+      );
+    });
 
   const environmentOptions: CatchUpEnvironmentOption[] = [...envCounts.entries()]
     .map(([environmentId, info]) => ({
@@ -492,7 +609,11 @@ export function deriveCatchUpQueue(input: DeriveCatchUpQueueInput): CatchUpQueue
 
   return {
     items: filtered,
+    effectiveFilters,
+    needsYouCount: effectiveNeedsYouCount,
     unreadCount,
+    unsettledCount,
+    failedCount,
     recentSettledCount,
     dismissedCount,
     hiddenByProjectScopeCount,

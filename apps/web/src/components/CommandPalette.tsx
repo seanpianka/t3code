@@ -2002,7 +2002,7 @@ function OpenCommandPaletteDialog(props: {
     title: gt`Open Catch-Up queue`,
     icon: <BellIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      useCatchUpStore.getState().openCatchUp();
+      useCatchUpStore.getState().openCatchUp({ view: "queue", filters: [] });
     },
   });
 
@@ -2013,16 +2013,19 @@ function OpenCommandPaletteDialog(props: {
       "approval",
       "approvals",
       "approval queue",
+      "needs you",
+      "needs input",
+      "input",
       "permission",
       "permissions",
       "blocked",
       "subagent",
       "allow",
     ],
-    title: gt`Open Approval queue`,
+    title: gt`Open Needs You queue`,
     icon: <ShieldQuestionIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      useCatchUpStore.getState().openCatchUp({ mode: "approvals" });
+      useCatchUpStore.getState().openCatchUp({ view: "queue", filters: ["needs-you"] });
     },
   });
 

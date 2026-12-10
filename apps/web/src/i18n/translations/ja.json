@@ -6359,7 +6359,7 @@
   "43bf8f748f083289": "次のワークスペース領域にフォーカス",
   "b67bb846c01caafa": "前のワークスペース領域にフォーカス",
   "a2f71beae8437a22": "Open Catch-Up queue",
-  "0ffbe9fe3661ec07": "Open Approval queue",
+  "7f687c182340cfff": "Open Needs You queue",
   "0c4bacca70feae15": "Catch-Up を左サイドバーにドック",
   "a80770aac4db129c": "Catch-Up を右側にドック",
   "48b6adf0eae2fc51": "Toggle fullscreen markdown composer",
@@ -8909,25 +8909,33 @@
   "55dad40c1a001159": "Explain why you're declining or how to redirect...",
   "40be1f58f97e1118": "Send & decline",
   "74302cad49751327": "フィードバック付きで却下",
-  "9b3574f611ce2ff5": "No pending approvals",
-  "399ea6450e2f3b73": [["project"], " に保留中の承認はありません。"],
-  "d3f1b26ce71e2ac1": [
+  "519824ce2f378ab0": "Failed to submit answer.",
+  "3fd4d74c89b5d0b5": ["Input needed from ", ["title"]],
+  "ab3eb29c2afd79f9": "Needs input",
+  "771e9f0a86645972": [
     [
       "count",
       "plural",
       {
-        "other": ["選択した ", ["count"], " 件のプロジェクトに保留中の承認はありません。"]
+        "one": ["+", ["count"], " more question"],
+        "other": ["+", ["count"], " more questions"]
       }
     ]
   ],
-  "ebdb1bb510b5754a": "選択中のプロジェクト範囲に保留中の承認はありません。",
-  "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "1772e13d01f01aa7": "Type your answer...",
+  "e72fde0355deef79": "Send answer",
+  "fa9bd1a16bc85e25": "Answer in thread",
+  "4b4347a583a51a97": "Needs you",
+  "519b5d35bf48ecba": "古い順",
+  "c1b811c0d252c23e": "新しい順",
   "36bfe351df8e3ac3": "プロバイダープロセスが終了しています。スレッドを開いて中断または再起動してください。",
   "bfbe1005e1ecdc42": ["キャッチアップキュー（", ["count"], " 件の承認待ち）"],
+  "9a2643500e05f410": ["Catch-Up Queue (", ["count"], " waiting for input)"],
   "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
   "1f9459758e17aee4": "Catch-Up Queue",
   "525352bd5a30c99b": ["キャッチアップキュー（", ["shortcut"], "）"],
   "0c89e52995d4d0f0": [["count"], " 件の承認待ち（", ["shortcut"], "）"],
+  "8b65dbbe3f6a4751": [["count"], " waiting for input (", ["shortcut"], ")"],
   "13540218591f694b": [["count"], " 件の未読"],
   "5d3f115c336d1af0": [
     [
@@ -8966,7 +8974,6 @@
     ]
   ],
   "74f2a3cac928b01b": "すべて表示",
-  "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "8e4718c779c60cce": "Settled",
   "33db9717f03232b4": "Unread",
@@ -8985,8 +8992,7 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
-  "688fefe633059e3b": "Approvals",
-  "ac29b0467dc525e8": "Recent",
+  "66d8ce9bce312ec5": "Unsettled",
   "f0a09cc6e2ab64f8": "15m",
   "d87aed5a50460067": "1h",
   "da798484bebd1530": "4h",
@@ -8995,9 +9001,15 @@
   "77b412babfa42110": "All machines",
   "03a32036909f17c5": "左サイドバーにドック",
   "157d29b63b9f14a6": "右側にドック",
+  "ac29b0467dc525e8": "Recent",
   "92341d532699ab0b": "Catch-Up",
   "403e285c3f647471": "Mark all read",
+  "8ba07a6c3bbf67c0": "Back to Catch-Up queue",
+  "01f1a97fe891cf28": "Recent history",
+  "e3f0906005b0f510": "Back to queue",
   "38f796092bf8ccab": "閉じる",
+  "78dc9733c8f5b2fa": ["期間: ", ["window"]],
+  "08cf55be51714b70": "Filter catch-up queue",
   "d21a23d024863b33": ["プロジェクト範囲: ", ["project"]],
   "63a9a19d5caa9219": [
     "プロジェクト範囲: ",
@@ -9031,26 +9043,10 @@
     ],
     ")"
   ],
-  "519b5d35bf48ecba": "古い順",
-  "c1b811c0d252c23e": "新しい順",
-  "78dc9733c8f5b2fa": ["期間: ", ["window"]],
   "d0f42a068aa97d50": ["マシン: ", ["machine"]],
   "274d58df44f692d0": "All caught up",
-  "4ad5e6d09faf0e63": [["project"], " に未読の完了または保留中のリクエストはありません。"],
   "3af0242910b7aef1": [["project"], " で完了または処理済みのスレッドはありません。"],
-  "4375d705abf54a7c": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [
-          "選択した ",
-          ["count"],
-          " 件のプロジェクトに未読の完了または保留中のリクエストはありません。"
-        ]
-      }
-    ]
-  ],
+  "4ad5e6d09faf0e63": [["project"], " に未読の完了または保留中のリクエストはありません。"],
   "1f45a845b1b59deb": [
     [
       "count",
@@ -9064,11 +9060,25 @@
       }
     ]
   ],
+  "4375d705abf54a7c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [
+          "選択した ",
+          ["count"],
+          " 件のプロジェクトに未読の完了または保留中のリクエストはありません。"
+        ]
+      }
+    ]
+  ],
   "36312733c3be79ed": "選択中のプロジェクト範囲に該当する項目はありません。",
-  "8581823cde47e5b8": "No unread completions or pending requests.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
+  "561ae1cf6cb975c1": "No pending requests, failures, or unread completions.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
+  "8476ccbf84da91cf": "Approve or answer inline across all machines",
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
@@ -9076,7 +9086,7 @@
   "5faa6bbcf9ef7b3a": ["非表示 (", ["count"], ")"],
   "eaa44c884905fdbc": "Restore all",
   "ad2d8127ca542381": "Catch-Up ペインのサイズを変更",
-  "fd9130d465678505": "承認待ち",
+  "b8b013352c1a55af": "Recent history",
   "5faecccbf0bea1d9": "キャッチアップキュー",
   "4ece402ab42212cd": [["seconds"], "秒"],
   "8e4c1631604e90ae": [["minutes"], "分", ["seconds"], "秒"],

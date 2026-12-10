@@ -6755,7 +6755,7 @@
   "43bf8f748f083289": "Activer la zone de travail suivante",
   "b67bb846c01caafa": "Activer la zone de travail précédente",
   "a2f71beae8437a22": "Open Catch-Up queue",
-  "0ffbe9fe3661ec07": "Open Approval queue",
+  "7f687c182340cfff": "Open Needs You queue",
   "0c4bacca70feae15": "Ancrer Catch-Up dans la barre latérale gauche",
   "a80770aac4db129c": "Ancrer Catch-Up à droite",
   "48b6adf0eae2fc51": "Toggle fullscreen markdown composer",
@@ -9453,26 +9453,33 @@
   "55dad40c1a001159": "Explain why you're declining or how to redirect...",
   "40be1f58f97e1118": "Send & decline",
   "74302cad49751327": "Refuser avec commentaire",
-  "9b3574f611ce2ff5": "No pending approvals",
-  "399ea6450e2f3b73": ["Aucune approbation en attente dans ", ["project"], "."],
-  "d3f1b26ce71e2ac1": [
+  "519824ce2f378ab0": "Failed to submit answer.",
+  "3fd4d74c89b5d0b5": ["Input needed from ", ["title"]],
+  "ab3eb29c2afd79f9": "Needs input",
+  "771e9f0a86645972": [
     [
       "count",
       "plural",
       {
-        "one": ["Aucune approbation en attente dans le ", ["count"], " projet sélectionné."],
-        "other": ["Aucune approbation en attente dans les ", ["count"], " projets sélectionnés."]
+        "one": ["+", ["count"], " more question"],
+        "other": ["+", ["count"], " more questions"]
       }
     ]
   ],
-  "ebdb1bb510b5754a": "Aucune approbation en attente dans le périmètre de projet sélectionné.",
-  "26cec575b7f4c6c3": "All agents and delegated subagents across your connected machines are clear to run.",
+  "1772e13d01f01aa7": "Type your answer...",
+  "e72fde0355deef79": "Send answer",
+  "fa9bd1a16bc85e25": "Answer in thread",
+  "4b4347a583a51a97": "Needs you",
+  "519b5d35bf48ecba": "Les plus anciens",
+  "c1b811c0d252c23e": "Les plus récents",
   "36bfe351df8e3ac3": "Le processus du fournisseur est arrêté. Ouvrez le fil pour l'interrompre ou le redémarrer.",
   "bfbe1005e1ecdc42": ["File de rattrapage (", ["count"], " en attente d'approbation)"],
+  "9a2643500e05f410": ["Catch-Up Queue (", ["count"], " waiting for input)"],
   "f85cb1e26a8840ee": ["Catch-Up Queue (", ["count"], " unread)"],
   "1f9459758e17aee4": "Catch-Up Queue",
   "525352bd5a30c99b": ["File de rattrapage (", ["shortcut"], ")"],
   "0c89e52995d4d0f0": [["count"], " en attente d'approbation (", ["shortcut"], ")"],
+  "8b65dbbe3f6a4751": [["count"], " waiting for input (", ["shortcut"], ")"],
   "13540218591f694b": [["count"], " non lus"],
   "5d3f115c336d1af0": [
     [
@@ -9515,7 +9522,6 @@
     ]
   ],
   "74f2a3cac928b01b": "Tout afficher",
-  "ab3eb29c2afd79f9": "Needs input",
   "8a2bea1df682031d": "Usage limit",
   "8e4718c779c60cce": "Settled",
   "33db9717f03232b4": "Unread",
@@ -9534,8 +9540,7 @@
   "169bf7359483b7d1": "Restore (d)",
   "e8538598ee00b6a5": "Dismiss from catch-up",
   "a9a1e06429ebb183": "Dismiss (d)",
-  "688fefe633059e3b": "Approvals",
-  "ac29b0467dc525e8": "Recent",
+  "66d8ce9bce312ec5": "Unsettled",
   "f0a09cc6e2ab64f8": "15m",
   "d87aed5a50460067": "1h",
   "da798484bebd1530": "4h",
@@ -9544,9 +9549,15 @@
   "77b412babfa42110": "All machines",
   "03a32036909f17c5": "Ancrer dans la barre latérale gauche",
   "157d29b63b9f14a6": "Ancrer à droite",
+  "ac29b0467dc525e8": "Recent",
   "92341d532699ab0b": "Catch-Up",
   "403e285c3f647471": "Mark all read",
+  "8ba07a6c3bbf67c0": "Back to Catch-Up queue",
+  "01f1a97fe891cf28": "Recent history",
+  "e3f0906005b0f510": "Back to queue",
   "38f796092bf8ccab": "Fermer",
+  "78dc9733c8f5b2fa": ["Période : ", ["window"]],
+  "08cf55be51714b70": "Filter catch-up queue",
   "d21a23d024863b33": ["Périmètre de projet : ", ["project"]],
   "63a9a19d5caa9219": [
     "Périmètre de projet : ",
@@ -9583,13 +9594,20 @@
     ],
     ")"
   ],
-  "519b5d35bf48ecba": "Les plus anciens",
-  "c1b811c0d252c23e": "Les plus récents",
-  "78dc9733c8f5b2fa": ["Période : ", ["window"]],
   "d0f42a068aa97d50": ["Machine : ", ["machine"]],
   "274d58df44f692d0": "All caught up",
-  "4ad5e6d09faf0e63": ["Aucune fin non lue ni demande en attente dans ", ["project"], "."],
   "3af0242910b7aef1": ["Aucun fil terminé ou réglé dans ", ["project"], "."],
+  "4ad5e6d09faf0e63": ["Aucune fin non lue ni demande en attente dans ", ["project"], "."],
+  "1f45a845b1b59deb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Aucun fil terminé ou réglé dans le ", ["count"], " projet sélectionné."],
+        "other": ["Aucun fil terminé ou réglé dans les ", ["count"], " projets sélectionnés."]
+      }
+    ]
+  ],
   "4375d705abf54a7c": [
     [
       "count",
@@ -9608,21 +9626,12 @@
       }
     ]
   ],
-  "1f45a845b1b59deb": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Aucun fil terminé ou réglé dans le ", ["count"], " projet sélectionné."],
-        "other": ["Aucun fil terminé ou réglé dans les ", ["count"], " projets sélectionnés."]
-      }
-    ]
-  ],
   "36312733c3be79ed": "Aucun élément correspondant dans le périmètre de projet sélectionné.",
-  "8581823cde47e5b8": "No unread completions or pending requests.",
   "259e9c0af487a11d": "No threads finished or settled in this time window.",
+  "561ae1cf6cb975c1": "No pending requests, failures, or unread completions.",
   "aba3ab43b5049dda": "Show all time",
   "448f3758ddaa7808": "Browse recent completions",
+  "8476ccbf84da91cf": "Approve or answer inline across all machines",
   "a2b67059b7710346": "Navigate",
   "7b0aa21dde485b57": "Open",
   "c83302e59dd9c71f": "Settle",
@@ -9630,7 +9639,7 @@
   "5faa6bbcf9ef7b3a": ["Ignorés (", ["count"], ")"],
   "eaa44c884905fdbc": "Restore all",
   "ad2d8127ca542381": "Redimensionner le volet Catch-Up",
-  "fd9130d465678505": "Approbations",
+  "b8b013352c1a55af": "Recent history",
   "5faecccbf0bea1d9": "File de rattrapage",
   "4ece402ab42212cd": [["seconds"], " s"],
   "8e4c1631604e90ae": [["minutes"], " min ", ["seconds"], " s"],

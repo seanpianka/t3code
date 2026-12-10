@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { create } from "zustand";
 
-import type { CatchUpMode, CatchUpWindow } from "./catchUpQueue.logic";
+import type { CatchUpFilterChip, CatchUpView, CatchUpWindow } from "./catchUpQueue.logic";
 
 export type CatchUpDockPlacement = "right" | "left";
 export type CatchUpProjectScope = "follow-sidebar" | "all";
@@ -99,7 +99,9 @@ function saveDismissedMap(map: Record<string, string>): void {
 
 interface CatchUpStoreState {
   open: boolean;
-  mode: CatchUpMode;
+  view: CatchUpView;
+  activeFilters: ReadonlyArray<CatchUpFilterChip>;
+  stickyCollapsed: boolean;
   timeWindow: CatchUpWindow;
   environmentId: EnvironmentId | "all";
   showDismissed: boolean;
@@ -108,10 +110,20 @@ interface CatchUpStoreState {
   rightPaneWidth: number;
   projectScope: CatchUpProjectScope;
   setOpen: (open: boolean) => void;
-  openCatchUp: (options?: { mode?: CatchUpMode; timeWindow?: CatchUpWindow }) => void;
+  openCatchUp: (options?: {
+    view?: CatchUpView;
+    filters?: ReadonlyArray<CatchUpFilterChip>;
+    timeWindow?: CatchUpWindow;
+  }) => void;
   closeCatchUp: () => void;
   toggleCatchUp: () => void;
-  setMode: (mode: CatchUpMode) => void;
+  setView: (view: CatchUpView) => void;
+  toggleRecentView: () => void;
+  toggleFilter: (filter: CatchUpFilterChip) => void;
+  setActiveFilters: (filters: ReadonlyArray<CatchUpFilterChip>) => void;
+  clearFilters: () => void;
+  setStickyCollapsed: (collapsed: boolean) => void;
+  toggleStickyCollapsed: () => void;
   setTimeWindow: (timeWindow: CatchUpWindow) => void;
   setEnvironmentId: (environmentId: EnvironmentId | "all") => void;
   setShowDismissed: (showDismissed: boolean) => void;
@@ -126,7 +138,9 @@ interface CatchUpStoreState {
 
 export const useCatchUpStore = create<CatchUpStoreState>((set) => ({
   open: false,
-  mode: "unread",
+  view: "queue",
+  activeFilters: [],
+  stickyCollapsed: false,
   timeWindow: "1h",
   environmentId: "all",
   showDismissed: false,
@@ -138,12 +152,28 @@ export const useCatchUpStore = create<CatchUpStoreState>((set) => ({
   openCatchUp: (options) =>
     set((state) => ({
       open: true,
-      mode: options?.mode ?? state.mode,
+      view: options?.view ?? state.view,
+      activeFilters: options?.filters !== undefined ? [...options.filters] : state.activeFilters,
       timeWindow: options?.timeWindow ?? state.timeWindow,
     })),
   closeCatchUp: () => set({ open: false }),
   toggleCatchUp: () => set((state) => ({ open: !state.open })),
-  setMode: (mode) => set({ mode }),
+  setView: (view) => set({ view }),
+  toggleRecentView: () => set((state) => ({ view: state.view === "recent" ? "queue" : "recent" })),
+  toggleFilter: (filter) =>
+    set((state) => {
+      const exists = state.activeFilters.includes(filter);
+      return {
+        view: "queue",
+        activeFilters: exists
+          ? state.activeFilters.filter((entry) => entry !== filter)
+          : [...state.activeFilters, filter],
+      };
+    }),
+  setActiveFilters: (filters) => set({ view: "queue", activeFilters: [...filters] }),
+  clearFilters: () => set({ activeFilters: [] }),
+  setStickyCollapsed: (collapsed) => set({ stickyCollapsed: collapsed }),
+  toggleStickyCollapsed: () => set((state) => ({ stickyCollapsed: !state.stickyCollapsed })),
   setTimeWindow: (timeWindow) => set({ timeWindow }),
   setEnvironmentId: (environmentId) => set({ environmentId }),
   setShowDismissed: (showDismissed) => set({ showDismissed }),

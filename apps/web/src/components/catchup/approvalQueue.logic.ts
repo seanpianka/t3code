@@ -1,6 +1,9 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ThreadPendingApproval } from "@t3tools/client-runtime/state/thread-requests";
+import type {
+  ThreadPendingApproval,
+  ThreadPendingUserInput,
+} from "@t3tools/client-runtime/state/thread-requests";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 
 export interface ApprovalQueueEntry {
@@ -22,6 +25,62 @@ export type ApprovalQueueSort = "oldest" | "newest";
 export interface RawThreadApproval {
   readonly thread: EnvironmentThreadShell;
   readonly approval: ThreadPendingApproval;
+}
+
+export interface RawThreadUserInput {
+  readonly thread: EnvironmentThreadShell;
+  readonly userInput: ThreadPendingUserInput;
+}
+
+interface NeedsYouEntryBase {
+  readonly id: string;
+  readonly threadKey: string;
+  readonly thread: EnvironmentThreadShell;
+  readonly threadRef: ScopedThreadRef;
+  readonly createdAtMs: number;
+  readonly isSubagent: boolean;
+  readonly parentThreadRef: ScopedThreadRef | null;
+  readonly parentTitle: string | null;
+  readonly projectName: string | null;
+  readonly environmentName: string | null;
+}
+
+export type NeedsYouEntry =
+  | (NeedsYouEntryBase & {
+      readonly kind: "approval";
+      readonly approval: ThreadPendingApproval;
+    })
+  | (NeedsYouEntryBase & {
+      readonly kind: "input";
+      readonly userInput: ThreadPendingUserInput;
+    })
+  | (NeedsYouEntryBase & {
+      readonly kind: "request";
+      readonly guestMessageCount: number;
+    })
+  | (NeedsYouEntryBase & {
+      readonly kind: "approval-loading" | "input-loading";
+    });
+
+export interface BuildNeedsYouQueueInput {
+  readonly rawApprovals: ReadonlyArray<RawThreadApproval>;
+  readonly rawUserInputs: ReadonlyArray<RawThreadUserInput>;
+  readonly allThreads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly environmentId: EnvironmentId | "all";
+  readonly sort: ApprovalQueueSort;
+  readonly scopedProjectKeys?: ReadonlySet<string> | null;
+  readonly resolveProjectName?: (thread: EnvironmentThreadShell) => string | null;
+  readonly resolveEnvironmentName?: (environmentId: EnvironmentId) => string | null;
+}
+
+export interface NeedsYouQueueResult {
+  readonly entries: ReadonlyArray<NeedsYouEntry>;
+  readonly approvalCount: number;
+  readonly inputCount: number;
+  readonly requestCount: number;
+  readonly totalCount: number;
+  readonly hiddenByProjectScopeCount: number;
+  readonly environmentOptions: ReadonlyArray<ApprovalQueueEnvironmentOption>;
 }
 
 export interface BuildApprovalQueueInput {
@@ -61,6 +120,28 @@ export function selectThreadsWithPendingApprovals(
       thread.deletedAt === null &&
       thread.archivedAt === null &&
       thread.hasPendingApprovals === true,
+  );
+}
+
+export function selectThreadsWithPendingUserInputs(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): ReadonlyArray<EnvironmentThreadShell> {
+  return threads.filter(
+    (thread) =>
+      thread.deletedAt === null &&
+      thread.archivedAt === null &&
+      thread.hasPendingUserInput === true,
+  );
+}
+
+export function selectThreadsWithPendingGuestRequests(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): ReadonlyArray<EnvironmentThreadShell> {
+  return threads.filter(
+    (thread) =>
+      thread.deletedAt === null &&
+      thread.archivedAt === null &&
+      (thread.pendingGuestMessageCount ?? 0) > 0,
   );
 }
 
@@ -152,6 +233,190 @@ export function buildApprovalQueue(input: BuildApprovalQueueInput): ApprovalQueu
 
   return {
     entries: filtered,
+    totalCount,
+    hiddenByProjectScopeCount,
+    environmentOptions,
+  };
+}
+
+export function buildNeedsYouQueue(input: BuildNeedsYouQueueInput): NeedsYouQueueResult {
+  const threadByKey = new Map(
+    input.allThreads.map((thread) => [
+      scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+      thread,
+    ]),
+  );
+  const activeProjectScope =
+    input.scopedProjectKeys && input.scopedProjectKeys.size > 0 ? input.scopedProjectKeys : null;
+
+  const scopedEntries: NeedsYouEntry[] = [];
+  const envCounts = new Map<EnvironmentId, { label: string; count: number }>();
+  const approvalThreadKeysWithDetails = new Set<string>();
+  const userInputThreadKeysWithDetails = new Set<string>();
+  let totalCount = 0;
+  let hiddenByProjectScopeCount = 0;
+
+  const makeBase = (
+    thread: EnvironmentThreadShell,
+    id: string,
+    createdAtMs: number,
+  ): NeedsYouEntryBase => {
+    const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+    const key = scopedThreadKey(threadRef);
+    const parentRef: ScopedThreadRef | null = thread.delegatedFrom
+      ? scopeThreadRef(thread.delegatedFrom.environmentId, thread.delegatedFrom.threadId)
+      : thread.lineage.parentThreadId !== null
+        ? scopeThreadRef(thread.environmentId, thread.lineage.parentThreadId)
+        : null;
+    const parentThread =
+      parentRef !== null ? (threadByKey.get(scopedThreadKey(parentRef)) ?? null) : null;
+    const environmentName = input.resolveEnvironmentName?.(thread.environmentId) ?? null;
+
+    const existingEnv = envCounts.get(thread.environmentId);
+    if (existingEnv) {
+      existingEnv.count += 1;
+    } else {
+      envCounts.set(thread.environmentId, {
+        label: environmentName ?? thread.environmentId,
+        count: 1,
+      });
+    }
+
+    return {
+      id,
+      threadKey: key,
+      thread,
+      threadRef,
+      createdAtMs,
+      isSubagent: parentRef !== null,
+      parentThreadRef: parentRef,
+      parentTitle: parentThread?.title ?? null,
+      projectName: input.resolveProjectName?.(thread) ?? null,
+      environmentName,
+    };
+  };
+
+  const checkProjectScope = (thread: EnvironmentThreadShell): boolean => {
+    const matchesProjectScope =
+      activeProjectScope === null ||
+      activeProjectScope.has(`${thread.environmentId}:${thread.projectId}`);
+    if (!matchesProjectScope) {
+      if (input.environmentId === "all" || thread.environmentId === input.environmentId) {
+        hiddenByProjectScopeCount += 1;
+      }
+      return false;
+    }
+    return true;
+  };
+
+  for (const { thread, approval } of input.rawApprovals) {
+    if (thread.deletedAt !== null || thread.archivedAt !== null) continue;
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    approvalThreadKeysWithDetails.add(key);
+    totalCount += 1;
+    if (!checkProjectScope(thread)) continue;
+    scopedEntries.push({
+      ...makeBase(
+        thread,
+        `${key}:approval:${approval.requestId}`,
+        parseIsoMs(approval.createdAt) || parseIsoMs(thread.updatedAt),
+      ),
+      kind: "approval",
+      approval,
+    });
+  }
+
+  for (const { thread, userInput } of input.rawUserInputs) {
+    if (thread.deletedAt !== null || thread.archivedAt !== null) continue;
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    userInputThreadKeysWithDetails.add(key);
+    totalCount += 1;
+    if (!checkProjectScope(thread)) continue;
+    scopedEntries.push({
+      ...makeBase(
+        thread,
+        `${key}:input:${userInput.requestId}`,
+        parseIsoMs(userInput.createdAt) ||
+          parseIsoMs(thread.pendingUserInputAt) ||
+          parseIsoMs(thread.updatedAt),
+      ),
+      kind: "input",
+      userInput,
+    });
+  }
+
+  for (const thread of selectThreadsWithPendingApprovals(input.allThreads)) {
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    if (approvalThreadKeysWithDetails.has(key)) continue;
+    totalCount += 1;
+    if (!checkProjectScope(thread)) continue;
+    scopedEntries.push({
+      ...makeBase(thread, `${key}:approval-loading`, parseIsoMs(thread.updatedAt)),
+      kind: "approval-loading",
+    });
+  }
+
+  for (const thread of selectThreadsWithPendingUserInputs(input.allThreads)) {
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    if (userInputThreadKeysWithDetails.has(key)) continue;
+    totalCount += 1;
+    if (!checkProjectScope(thread)) continue;
+    scopedEntries.push({
+      ...makeBase(
+        thread,
+        `${key}:input-loading`,
+        parseIsoMs(thread.pendingUserInputAt) || parseIsoMs(thread.updatedAt),
+      ),
+      kind: "input-loading",
+    });
+  }
+
+  for (const thread of selectThreadsWithPendingGuestRequests(input.allThreads)) {
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    totalCount += 1;
+    if (!checkProjectScope(thread)) continue;
+    scopedEntries.push({
+      ...makeBase(thread, `${key}:request`, parseIsoMs(thread.updatedAt)),
+      kind: "request",
+      guestMessageCount: thread.pendingGuestMessageCount ?? 1,
+    });
+  }
+
+  const filtered = scopedEntries
+    .filter(
+      (entry) =>
+        input.environmentId === "all" || entry.thread.environmentId === input.environmentId,
+    )
+    .toSorted((left, right) => {
+      const timeDelta =
+        input.sort === "oldest"
+          ? left.createdAtMs - right.createdAtMs
+          : right.createdAtMs - left.createdAtMs;
+      return timeDelta || left.id.localeCompare(right.id);
+    });
+
+  let approvalCount = 0;
+  let inputCount = 0;
+  let requestCount = 0;
+  for (const entry of filtered) {
+    if (entry.kind === "approval" || entry.kind === "approval-loading") approvalCount += 1;
+    else if (entry.kind === "input" || entry.kind === "input-loading") inputCount += 1;
+    else requestCount += 1;
+  }
+
+  const environmentOptions: ApprovalQueueEnvironmentOption[] = [...envCounts.entries()]
+    .map(([environmentId, info]) => ({
+      environmentId,
+      label: info.label,
+      count: info.count,
+    }))
+    .toSorted((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+
+  return {
+    entries: filtered,
+    approvalCount,
+    inputCount,
+    requestCount,
     totalCount,
     hiddenByProjectScopeCount,
     environmentOptions,
