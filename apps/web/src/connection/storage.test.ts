@@ -87,6 +87,71 @@ describe("ConnectionStorage.makeCatalogStore", () => {
       expect((yield* first.readStored).disabledEnvironmentIds).toEqual([removed]);
     }),
   );
+
+  it.effect(
+    "preserves cached targets and profiles if storage unexpectedly returns null during an update",
+    () =>
+      Effect.gen(function* () {
+        const envId = EnvironmentId.make("env-mac");
+        const initialJson = JSON.stringify({
+          ...emptyCatalog,
+          targets: [
+            {
+              _tag: "BearerConnectionTarget",
+              environmentId: envId,
+              label: "Mac Studio",
+              connectionId: "bearer:env-mac:http://192.168.1.17:3773",
+            },
+          ],
+          profiles: [
+            {
+              _tag: "BearerConnectionProfile",
+              connectionId: "bearer:env-mac:http://192.168.1.17:3773",
+              environmentId: envId,
+              label: "Mac Studio",
+              httpBaseUrl: "http://192.168.1.17:3773/",
+              wsBaseUrl: "ws://192.168.1.17:3773/",
+            },
+          ],
+        });
+        let stored: string | null = initialJson;
+        const store = yield* ConnectionStorage.makeCatalogStore({
+          read: Effect.sync(() => stored),
+          write: (raw) => Effect.sync(() => void (stored = raw)),
+        });
+
+        // Populate the in-memory catalog first.
+        expect((yield* store.read).targets).toHaveLength(1);
+
+        // Simulate IndexedDB returning null during a background credential renewal.
+        stored = null;
+        const renewed = decodeCatalog(
+          JSON.stringify({
+            ...emptyCatalog,
+            credentials: [
+              {
+                connectionId: "bearer:env-mac:http://192.168.1.17:3773",
+                credential: {
+                  _tag: "DpopConnectionCredential",
+                  accessToken: "renewed-token",
+                  expiresAtEpochMs: 1_800_000_000_000,
+                },
+              },
+            ],
+          }),
+        );
+        yield* store.update((document) => ({
+          ...document,
+          credentials: renewed.credentials,
+        }));
+
+        expect(stored).not.toBeNull();
+        const persisted = decodeCatalog(stored!);
+        expect(persisted.targets).toHaveLength(1);
+        expect(persisted.profiles).toHaveLength(1);
+        expect(persisted.credentials).toHaveLength(1);
+      }),
+  );
 });
 
 describe("IndexedDB connection recovery", () => {
