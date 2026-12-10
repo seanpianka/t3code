@@ -94,7 +94,10 @@ import {
 
 const MAX_AUTO_RECAP_ITEMS = 20;
 
-function kindPresentation(kind: CatchUpKind): {
+function kindPresentation(
+  kind: CatchUpKind,
+  isUnread: boolean,
+): {
   readonly icon: typeof CircleCheckIcon;
   readonly iconClassName: string;
   readonly textClassName: string;
@@ -118,9 +121,9 @@ function kindPresentation(kind: CatchUpKind): {
     case "request":
       return {
         icon: MessageCircleQuestionIcon,
-        iconClassName: "text-info-foreground",
-        textClassName: "text-info-foreground font-medium",
-        borderClassName: "border-l-2 border-l-info",
+        iconClassName: "text-guest-foreground",
+        textClassName: "text-guest-foreground font-medium",
+        borderClassName: "border-l-2 border-l-guest",
       };
     case "limited":
       return {
@@ -132,24 +135,31 @@ function kindPresentation(kind: CatchUpKind): {
     case "failed":
       return {
         icon: CircleAlertIcon,
-        iconClassName: "text-destructive",
-        textClassName: "text-destructive font-medium",
+        iconClassName: "text-error-foreground",
+        textClassName: "text-error-foreground font-medium",
         borderClassName: "border-l-2 border-l-destructive",
       };
     case "settled":
       return {
         icon: CheckCheckIcon,
         iconClassName: "text-muted-foreground",
-        textClassName: "text-muted-foreground",
+        textClassName: "rounded bg-muted/60 px-1.5 py-0.5 font-medium text-muted-foreground",
         borderClassName: undefined,
       };
     case "completed":
-      return {
-        icon: CircleCheckIcon,
-        iconClassName: "text-success-foreground",
-        textClassName: "text-muted-foreground",
-        borderClassName: undefined,
-      };
+      return isUnread
+        ? {
+            icon: CircleCheckIcon,
+            iconClassName: "text-success-foreground",
+            textClassName: "text-success-foreground font-medium",
+            borderClassName: "border-l-2 border-l-success",
+          }
+        : {
+            icon: CircleCheckIcon,
+            iconClassName: "text-success-foreground/70",
+            textClassName: "text-success-foreground/80 font-medium",
+            borderClassName: "border-l-2 border-l-success/40",
+          };
   }
 }
 
@@ -187,7 +197,7 @@ function CatchUpQueueRow({
     iconClassName,
     textClassName,
     borderClassName,
-  } = kindPresentation(item.kind);
+  } = kindPresentation(item.kind, item.isUnread);
   const durationLabel = formatDurationCompact(item.durationMs);
 
   const statusLabel = (() => {
@@ -246,7 +256,7 @@ function CatchUpQueueRow({
               {item.thread.title || gt`Untitled thread`}
             </button>
             {item.isUnread && !item.needsAttention ? (
-              <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label={gt`Unread`} />
+              <span className="size-1.5 shrink-0 rounded-full bg-success" aria-label={gt`Unread`} />
             ) : null}
             <span className="shrink-0 text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
               <RelativeTime timestamp={item.eventAtIso} />
@@ -956,9 +966,8 @@ function CatchUpQueueSurface({
               const isEmpty = chip.count === 0;
               const isSelected = !isEmpty && effectiveFilters.includes(chip.id);
               const showApprovalDot = chip.id === "needs-you" && needsYouQueue.approvalCount > 0;
-              const showInputDot =
-                chip.id === "needs-you" &&
-                needsYouQueue.inputCount + needsYouQueue.requestCount > 0;
+              const showInputDot = chip.id === "needs-you" && needsYouQueue.inputCount > 0;
+              const showRequestDot = chip.id === "needs-you" && needsYouQueue.requestCount > 0;
 
               return (
                 <button
@@ -986,7 +995,8 @@ function CatchUpQueueSurface({
                         <span className="size-1.5 rounded-full bg-warning" />
                       ) : null}
                       {showInputDot ? <span className="size-1.5 rounded-full bg-info" /> : null}
-                      {!showApprovalDot && !showInputDot ? (
+                      {showRequestDot ? <span className="size-1.5 rounded-full bg-guest" /> : null}
+                      {!showApprovalDot && !showInputDot && !showRequestDot ? (
                         <span className="size-1.5 rounded-full bg-muted-foreground/40" />
                       ) : null}
                     </span>
@@ -998,10 +1008,10 @@ function CatchUpQueueSurface({
                         isEmpty
                           ? "bg-muted-foreground/40"
                           : chip.id === "unread"
-                            ? "bg-primary"
-                            : chip.id === "failed"
-                              ? "bg-destructive"
-                              : "bg-muted-foreground/70",
+                            ? "bg-success"
+                            : chip.id === "unsettled"
+                              ? "bg-success/55"
+                              : "bg-destructive",
                       )}
                     />
                   )}
@@ -1015,9 +1025,15 @@ function CatchUpQueueSurface({
                           ? "text-warning-foreground"
                           : chip.id === "needs-you" && showInputDot
                             ? "text-info-foreground"
-                            : chip.id === "failed"
-                              ? "text-destructive"
-                              : "opacity-75",
+                            : chip.id === "needs-you" && showRequestDot
+                              ? "text-guest-foreground"
+                              : chip.id === "unread"
+                                ? "text-success-foreground"
+                                : chip.id === "unsettled"
+                                  ? "text-success-foreground/80"
+                                  : chip.id === "failed"
+                                    ? "text-error-foreground"
+                                    : "opacity-75",
                     )}
                   >
                     {chip.count}

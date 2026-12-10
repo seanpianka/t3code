@@ -46,6 +46,7 @@ export function CatchUpButton() {
   const unreadOrFailedCount = summary.unreadCount + summary.failedCount;
   const hasApprovals = pendingApprovalCount > 0;
   const hasNeedsInput = pendingNeedsInputCount > 0;
+  const hasFailed = summary.failedCount > 0;
   const hasUnread = unreadOrFailedCount > 0;
 
   const label = hasApprovals
@@ -113,7 +114,13 @@ export function CatchUpButton() {
           }
           className={cn(
             "pointer-events-none absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-sidebar",
-            hasApprovals ? "bg-warning" : hasNeedsInput ? "bg-info" : "bg-primary",
+            hasApprovals
+              ? "bg-warning"
+              : hasNeedsInput
+                ? "bg-info"
+                : hasFailed
+                  ? "bg-destructive"
+                  : "bg-success",
           )}
         />
       ) : null}

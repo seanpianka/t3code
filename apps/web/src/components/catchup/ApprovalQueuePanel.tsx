@@ -598,6 +598,7 @@ function SimpleNeedsYouRow({
 }) {
   const gt = useGT();
   const isApproval = entry.kind === "approval-loading";
+  const isGuestRequest = entry.kind === "request";
   const createdAtIso = entry.createdAtMs > 0 ? new Date(entry.createdAtMs).toISOString() : null;
   const Icon = isApproval ? ShieldQuestionIcon : MessageCircleQuestionIcon;
   const kindLabel = isApproval
@@ -605,6 +606,16 @@ function SimpleNeedsYouRow({
     : entry.kind === "input-loading"
       ? gt`Needs input`
       : gt`Guest request`;
+  const accentTextClass = isApproval
+    ? "text-warning-foreground"
+    : isGuestRequest
+      ? "text-guest-foreground"
+      : "text-info-foreground";
+  const accentBorderClass = isApproval
+    ? "border-l-warning"
+    : isGuestRequest
+      ? "border-l-guest"
+      : "border-l-info";
 
   return (
     <section
@@ -620,7 +631,7 @@ function SimpleNeedsYouRow({
       }}
       className={cn(
         "cursor-pointer border-l-2 transition-colors hover:bg-accent/35",
-        isApproval ? "border-l-warning" : "border-l-info",
+        accentBorderClass,
         compact ? "px-3 py-2.5" : "px-4 py-3",
       )}
     >
@@ -628,10 +639,7 @@ function SimpleNeedsYouRow({
         <div className="flex min-w-0 items-baseline gap-1.5">
           <Icon
             aria-hidden
-            className={cn(
-              "mt-0.5 size-3.5 shrink-0 self-start",
-              isApproval ? "text-warning-foreground" : "text-info-foreground",
-            )}
+            className={cn("mt-0.5 size-3.5 shrink-0 self-start", accentTextClass)}
           />
           <button
             type="button"
@@ -661,7 +669,7 @@ function SimpleNeedsYouRow({
         entry={entry}
         project={project}
         kindLabel={kindLabel}
-        kindClassName={isApproval ? "text-warning-foreground" : "text-info-foreground"}
+        kindClassName={accentTextClass}
         showEnvironmentName={showEnvironmentName}
       />
     </section>
@@ -741,10 +749,16 @@ export function NeedsYouZone({
               {queue.approvalCount}
             </span>
           ) : null}
-          {queue.inputCount + queue.requestCount > 0 ? (
+          {queue.inputCount > 0 ? (
             <span className="inline-flex shrink-0 items-center gap-1 text-info-foreground tabular-nums">
               <span aria-hidden className="size-1.5 rounded-full bg-info" />
-              {queue.inputCount + queue.requestCount}
+              {queue.inputCount}
+            </span>
+          ) : null}
+          {queue.requestCount > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-1 text-guest-foreground tabular-nums">
+              <span aria-hidden className="size-1.5 rounded-full bg-guest" />
+              {queue.requestCount}
             </span>
           ) : null}
         </button>
