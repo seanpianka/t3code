@@ -20,7 +20,6 @@ export function CatchUpButton() {
   const open = useCatchUpStore((state) => state.open);
   const openCatchUp = useCatchUpStore((state) => state.openCatchUp);
   const closeCatchUp = useCatchUpStore((state) => state.closeCatchUp);
-  const dismissedByThreadKey = useCatchUpStore((state) => state.dismissedByThreadKey);
   const threads = useAtomValue(environmentThreadShells.navigationThreadShellsAtom);
   const pendingApprovalCount = useAtomValue(pendingApprovalThreadCountAtom);
   const pendingInputCount = useAtomValue(pendingUserInputThreadCountAtom);
@@ -37,7 +36,7 @@ export function CatchUpButton() {
     environmentId: "all",
     showDismissed: false,
     localVisitedAtByKey,
-    dismissedByThreadKey,
+    dismissedByThreadKey: {},
   });
 
   const isMac = isMacPlatform(navigator.platform);

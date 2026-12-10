@@ -5,7 +5,6 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
 import {
-  ArchiveRestoreIcon,
   CheckCheckIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -22,9 +21,9 @@ import {
   MessageCircleQuestionIcon,
   PanelLeftIcon,
   PanelRightIcon,
-  RotateCcwIcon,
   ServerIcon,
   ShieldQuestionIcon,
+  Undo2Icon,
   XIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -166,8 +165,6 @@ function CatchUpQueueRow({
   onOpen,
   onToggleRead,
   onToggleSettle,
-  onDismiss,
-  onRestore,
   project,
 }: {
   item: CatchUpItem;
@@ -181,8 +178,6 @@ function CatchUpQueueRow({
   onOpen: () => void;
   onToggleRead: () => void;
   onToggleSettle: () => void;
-  onDismiss: () => void;
-  onRestore: () => void;
   project: ProjectFaviconProject | null;
 }) {
   const gt = useGT();
@@ -256,9 +251,60 @@ function CatchUpQueueRow({
             <span className="shrink-0 text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
               <RelativeTime timestamp={item.eventAtIso} />
             </span>
+            <div className="flex shrink-0 items-center">
+              {!item.needsAttention ? (
+                <span
+                  className={cn(
+                    "inline-flex transition-opacity",
+                    item.isUnread || selected
+                      ? "opacity-100"
+                      : "opacity-0 group-focus-within/catchup-row:opacity-100 group-hover/catchup-row:opacity-100",
+                  )}
+                >
+                  <SharedTooltipTrigger
+                    render={
+                      <Button
+                        size="icon-xs"
+                        variant="ghost-muted"
+                        aria-label={item.isUnread ? gt`Mark as read` : gt`Mark as unread`}
+                        onClick={onToggleRead}
+                      />
+                    }
+                    label={item.isUnread ? gt`Mark as read (m)` : gt`Mark as unread (m)`}
+                  >
+                    {item.isUnread ? <MailOpenIcon /> : <MailIcon />}
+                  </SharedTooltipTrigger>
+                </span>
+              ) : null}
+              {!item.needsAttention ? (
+                <span aria-hidden className="mx-1 h-3.5 w-px shrink-0 bg-border/70" />
+              ) : null}
+              <span
+                className={cn(
+                  "inline-flex transition-opacity",
+                  selected
+                    ? "opacity-100"
+                    : "opacity-65 group-focus-within/catchup-row:opacity-100 group-hover/catchup-row:opacity-100",
+                )}
+              >
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      aria-label={item.isSettled ? gt`Un-settle thread` : gt`Settle thread`}
+                      onClick={onToggleSettle}
+                    />
+                  }
+                  label={item.isSettled ? gt`Un-settle thread (e)` : gt`Settle thread (e)`}
+                >
+                  {item.isSettled ? <Undo2Icon /> : <CheckIcon />}
+                </SharedTooltipTrigger>
+              </span>
+            </div>
           </div>
 
-          <div className="mt-0.5 flex min-h-6 items-center justify-between gap-2">
+          <div className="mt-0.5 flex min-h-5 items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-muted-foreground">
               <span className={textClassName}>{statusLabel}</span>
               {project ? (
@@ -290,15 +336,15 @@ function CatchUpQueueRow({
               {durationLabel ? <span className="tabular-nums">{durationLabel}</span> : null}
             </div>
 
-            <div
-              className={cn(
-                "flex shrink-0 items-center gap-0.5 transition-opacity",
-                selected
-                  ? "opacity-100"
-                  : "opacity-0 group-focus-within/catchup-row:opacity-100 group-hover/catchup-row:opacity-100",
-              )}
-            >
-              {hasExpandableMarkdown ? (
+            {hasExpandableMarkdown ? (
+              <div
+                className={cn(
+                  "flex shrink-0 items-center transition-opacity",
+                  selected || expanded
+                    ? "opacity-100"
+                    : "opacity-0 group-focus-within/catchup-row:opacity-100 group-hover/catchup-row:opacity-100",
+                )}
+              >
                 <SharedTooltipTrigger
                   render={
                     <Button
@@ -312,65 +358,8 @@ function CatchUpQueueRow({
                 >
                   {expanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
                 </SharedTooltipTrigger>
-              ) : null}
-              {!item.needsAttention ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      size="icon-xs"
-                      variant="ghost-muted"
-                      aria-label={item.isUnread ? gt`Mark as read` : gt`Mark as unread`}
-                      onClick={onToggleRead}
-                    />
-                  }
-                  label={item.isUnread ? gt`Mark read (m)` : gt`Mark unread (m)`}
-                >
-                  {item.isUnread ? <MailOpenIcon /> : <MailIcon />}
-                </SharedTooltipTrigger>
-              ) : null}
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="ghost-muted"
-                    aria-label={item.isSettled ? gt`Move to Active` : gt`Settle thread`}
-                    onClick={onToggleSettle}
-                  />
-                }
-                label={item.isSettled ? gt`Unsettle (e)` : gt`Settle (e)`}
-              >
-                {item.isSettled ? <ArchiveRestoreIcon /> : <CheckIcon />}
-              </SharedTooltipTrigger>
-              {item.isDismissed ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      size="icon-xs"
-                      variant="ghost-muted"
-                      aria-label={gt`Restore notification`}
-                      onClick={onRestore}
-                    />
-                  }
-                  label={gt`Restore (d)`}
-                >
-                  <RotateCcwIcon />
-                </SharedTooltipTrigger>
-              ) : (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      size="icon-xs"
-                      variant="ghost-muted"
-                      aria-label={gt`Dismiss from catch-up`}
-                      onClick={onDismiss}
-                    />
-                  }
-                  label={gt`Dismiss (d)`}
-                >
-                  <XIcon />
-                </SharedTooltipTrigger>
-              )}
-            </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="mt-1">
@@ -454,8 +443,6 @@ function CatchUpQueueSurface({
     stickyCollapsed,
     timeWindow,
     environmentId,
-    showDismissed,
-    dismissedByThreadKey,
     dockPlacement,
     closeCatchUp,
     setView,
@@ -464,12 +451,8 @@ function CatchUpQueueSurface({
     toggleStickyCollapsed,
     setTimeWindow,
     setEnvironmentId,
-    setShowDismissed,
     setProjectScope,
     toggleDockPlacement,
-    dismissThread,
-    undismissThread,
-    clearDismissed,
   } = useCatchUpStore();
 
   const { projectScope, hasSidebarProjectFilter, effectiveScopedProjectKeys, projectNames } =
@@ -521,9 +504,9 @@ function CatchUpQueueSurface({
     needsYouCountOverride: needsYouQueue.entries.length,
     timeWindow,
     environmentId,
-    showDismissed,
+    showDismissed: false,
     localVisitedAtByKey,
-    dismissedByThreadKey,
+    dismissedByThreadKey: {},
     scopedProjectKeys: effectiveScopedProjectKeys,
     resolveProjectName: (thread) =>
       projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.title ?? null,
@@ -735,13 +718,6 @@ function CatchUpQueueSurface({
     } else if (event.key === "e") {
       event.preventDefault();
       toggleSettle(selectedItem);
-    } else if (event.key === "d") {
-      event.preventDefault();
-      if (selectedItem.isDismissed) {
-        undismissThread(selectedItem.key);
-      } else {
-        dismissThread(selectedItem.key, selectedItem.eventAtIso);
-      }
     }
   };
 
@@ -810,7 +786,6 @@ function CatchUpQueueSurface({
     ? queue.items.length
     : needsYouCount + queue.failedCount + queue.unreadCount;
   const dockToggleLabel = dockPlacement === "right" ? gt`Dock in left sidebar` : gt`Dock on right`;
-  const hasDismissedControls = showFeedBelow && (queue.dismissedCount > 0 || showDismissed);
   const totalHiddenByProjectScope = isRecentView
     ? queue.hiddenByProjectScopeCount
     : Math.max(queue.hiddenByProjectScopeCount, needsYouQueue.hiddenByProjectScopeCount);
@@ -1231,8 +1206,6 @@ function CatchUpQueueSurface({
                   onOpen={() => openThread(item)}
                   onToggleRead={() => toggleRead(item)}
                   onToggleSettle={() => toggleSettle(item)}
-                  onDismiss={() => dismissThread(item.key, item.eventAtIso)}
-                  onRestore={() => undismissThread(item.key)}
                   project={
                     projectByKey.get(`${item.thread.environmentId}:${item.thread.projectId}`) ??
                     null
@@ -1254,67 +1227,41 @@ function CatchUpQueueSurface({
         ) : null}
       </div>
 
-      {!isCompact || hasDismissedControls ? (
-        <div
-          className={cn(
-            "flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 py-2 text-2xs text-muted-foreground",
-            isCompact ? "px-3" : "px-4",
-          )}
-        >
-          {!isCompact ? (
-            onlyNeedsYouVisible ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>{gt`Approve or answer inline across all machines`}</span>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd>{needsYouShortcutLabel}</Kbd>
-                  <span>{gt`Needs you`}</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd>{shortcutLabel}</Kbd>
-                  <span>{gt`Catch-Up`}</span>
-                </span>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="inline-flex items-center gap-1">
-                  <Kbd>j</Kbd>
-                  <Kbd>k</Kbd>
-                  <span>{gt`Navigate`}</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd>↵</Kbd>
-                  <span>{gt`Open`}</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd>e</Kbd>
-                  <span>{gt`Settle`}</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Kbd>d</Kbd>
-                  <span>{gt`Dismiss`}</span>
-                </span>
-              </div>
-            )
-          ) : null}
-
-          {hasDismissedControls ? (
-            <div className="flex items-center gap-1">
-              <Button
-                size="micro"
-                variant="ghost-muted"
-                onClick={() => setShowDismissed(!showDismissed)}
-              >
-                {showDismissed
-                  ? gt`Hide dismissed`
-                  : gt`Dismissed (${{ count: queue.dismissedCount }})`}
-              </Button>
-              {showDismissed ? (
-                <Button size="micro" variant="ghost-muted" onClick={clearDismissed}>
-                  {gt`Restore all`}
-                </Button>
-              ) : null}
+      {!isCompact ? (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 px-4 py-2 text-2xs text-muted-foreground">
+          {onlyNeedsYouVisible ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>{gt`Approve or answer inline across all machines`}</span>
+              <span className="inline-flex items-center gap-1">
+                <Kbd>{needsYouShortcutLabel}</Kbd>
+                <span>{gt`Needs you`}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Kbd>{shortcutLabel}</Kbd>
+                <span>{gt`Catch-Up`}</span>
+              </span>
             </div>
-          ) : null}
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-1">
+                <Kbd>j</Kbd>
+                <Kbd>k</Kbd>
+                <span>{gt`Navigate`}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Kbd>↵</Kbd>
+                <span>{gt`Open`}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Kbd>m</Kbd>
+                <span>{gt`Read`}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Kbd>e</Kbd>
+                <span>{gt`Settle`}</span>
+              </span>
+            </div>
+          )}
         </div>
       ) : null}
     </div>

@@ -502,24 +502,30 @@ describe("Catch-Up dockable & project-scoped UI", () => {
 
     const composer = screen.getByRole("textbox", { name: "Chat composer" });
     await userEvent.click(composer);
-    await userEvent.type(composer, "jked ");
+    await userEvent.type(composer, "jkem ");
 
-    await expect.element(composer).toHaveValue("jked ");
-    expect(useCatchUpStore.getState().dismissedByThreadKey).toEqual({});
+    await expect.element(composer).toHaveValue("jkem ");
+    expect(mockState.acknowledgeThreadWoke).not.toHaveBeenCalled();
     expect(mockState.settleThread).not.toHaveBeenCalled();
     expect(screen.container.querySelectorAll('[data-slot="catch-up-row"]').length).toBe(
       initialRowCount,
     );
 
+    // Row actions follow sidebar conventions: Mark as read + Settle thread, no Dismiss button.
+    expect(screen.container.querySelector('[aria-label="Dismiss from catch-up"]')).toBeNull();
+    expect(screen.container.querySelectorAll('[aria-label="Mark as read"]').length).toBe(
+      initialRowCount,
+    );
+    expect(screen.container.querySelectorAll('[aria-label="Settle thread"]').length).toBe(
+      initialRowCount,
+    );
+
     const surface = screen.container.querySelector<HTMLElement>('[data-slot="catch-up-surface"]')!;
     surface.focus();
-    await userEvent.keyboard("d");
+    await userEvent.keyboard("m");
 
     await vi.waitFor(() => {
-      expect(Object.keys(useCatchUpStore.getState().dismissedByThreadKey)).toHaveLength(1);
-      expect(screen.container.querySelectorAll('[data-slot="catch-up-row"]').length).toBe(
-        initialRowCount - 1,
-      );
+      expect(mockState.acknowledgeThreadWoke).toHaveBeenCalledTimes(1);
     });
 
     // Clicking the row container (outside the title button) opens the thread.
@@ -539,7 +545,7 @@ describe("Catch-Up dockable & project-scoped UI", () => {
     await vi.waitFor(() => {
       expect(screen.container.querySelector('[data-slot="catch-up-needs-you-zone"]')).toBeNull();
       expect(screen.container.querySelectorAll('[data-slot="catch-up-row"]').length).toBe(
-        initialRowCount - 1,
+        initialRowCount,
       );
     });
 
